@@ -1,0 +1,530 @@
+# De l'AFE à l'AFC {#sec-vers-afc}
+
+```{r}
+#| label: setup
+#| include: false
+
+source("_setup.R")
+```
+
+::: {.callout-tip}
+## Objectifs d'apprentissage
+
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- Distinguer ce que l'AFE permet de découvrir de ce que l'AFC permet d'évaluer
+- Expliquer la différence de spécification des loadings entre l'AFE et l'AFC
+- Interpréter avec prudence les indices d'ajustement d'une AFC (χ², RMSEA, CFI, TLI, SRMR)
+- Expliquer pourquoi confirmer une structure sur le même échantillon qui a servi à l'explorer n'est pas une confirmation indépendante
+- Situer où s'arrête volontairement AnafacExp et vers quelle ressource se tourner pour apprendre l'AFC
+:::
+
+::: {.callout-important}
+## Idée centrale
+
+L'AFE et l'AFC posent des questions différentes : l'AFE découvre une structure plausible, l'AFC évalue une structure spécifiée à l'avance comme hypothèse. Transformer une solution exploratoire en modèle confirmatoire n'est pas une opération mécanique — appliquer un seuil de loading ne suffit pas — et tester ce modèle sur le même échantillon qui a servi à l'explorer n'est pas une confirmation indépendante. Une confirmation convaincante exige de nouvelles données et un jugement substantiel, pas seulement de bons indices d'ajustement.
+:::
+
+::: {.callout-warning}
+## Pièges classiques
+
+- Convertir mécaniquement un seuil de loading en modèle confirmatoire, sans jugement substantif
+- Estimer une AFC sur le même échantillon que l'AFE et parler de « confirmation »
+- Juger un modèle uniquement à partir des indices globaux, sans examiner les paramètres locaux
+- Accepter un indice de modification uniquement parce qu'il améliore statistiquement l'ajustement, sans justification théorique
+- Attendre qu'AnafacExp intègre un module d'AFC complet — cette limite est volontaire
+:::
+
+## Explorer d'abord, confirmer ensuite
+
+L'analyse factorielle exploratoire cherche à découvrir une structure plausible dans un ensemble de variables sans imposer à l'avance une organisation complète des loadings. L'**analyse factorielle confirmatoire (AFC)** intervient lorsque cette structure est suffisamment précise pour être formulée comme un modèle à évaluer.
+
+Le passage de l'AFE à l'AFC correspond donc à un changement de question. En AFE, on demande essentiellement : *quelles dimensions semblent organiser les relations entre les variables ?* En AFC, on demande plutôt : *les données sont-elles compatibles avec une structure factorielle spécifiée à l'avance ?*
+
+L'AFC constitue ainsi un prolongement naturel de l'AFE lorsqu'une analyse exploratoire a permis de formuler des hypothèses suffisamment claires sur le nombre de facteurs et sur les variables qui définissent chacun d'eux.
+
+::: {.callout-note icon=false}
+## 📘 Exploration et confirmation
+
+L'AFE aide à **formuler** un modèle de mesure plausible.
+
+L'AFC permet ensuite **d'évaluer** un modèle spécifié.
+
+Ces deux étapes sont complémentaires, mais elles ne jouent pas le même rôle.
+:::
+
+## Ce qui change entre AFE et AFC
+
+Dans une AFE, chaque variable peut en principe être associée à plusieurs facteurs. La structure des loadings est découverte à partir des données, puis une rotation facilite son interprétation.
+
+Dans une AFC simple, le chercheur spécifie à l'avance les relations qui doivent exister. Un item destiné à mesurer un facteur donné possède généralement un loading libre sur ce facteur, tandis que ses loadings sur les autres facteurs sont fixés à zéro.
+
+On peut résumer cette différence de manière schématique :
+
+$$
+\text{AFE : plusieurs } \lambda_{ij}
+\text{ sont estimés librement}
+$$
+
+alors qu'en AFC :
+
+$$
+\text{AFC : certains } \lambda_{ij}
+\text{ sont libres et d'autres sont fixés}
+$$
+
+selon le modèle théorique proposé.
+
+Cette distinction ne signifie pas qu'une AFC doit toujours imposer une structure parfaitement simple. Des modèles plus complexes peuvent permettre certaines associations supplémentaires lorsque celles-ci sont théoriquement justifiées. L'élément essentiel est que ces choix sont **spécifiés et évalués explicitement**, plutôt que simplement découverts au cours de l'analyse.
+
+## Une illustration simple
+
+Supposons qu'une AFE réalisée sur neuf variables conduise à la structure suivante :
+
+- X1, X2 et X3 définissent principalement une première dimension;
+- X4, X5 et X6 définissent principalement une deuxième dimension;
+- X7, X8 et X9 définissent principalement une troisième dimension.
+
+L'AFE permet d'arriver à cette organisation après avoir examiné le nombre de facteurs, les loadings, les associations multiples et l'interprétabilité des trois dimensions.
+
+Une AFC pourrait ensuite représenter explicitement cette hypothèse :
+
+$$
+\begin{aligned}
+F_1 &\rightarrow X_1,\ X_2,\ X_3 \\
+F_2 &\rightarrow X_4,\ X_5,\ X_6 \\
+F_3 &\rightarrow X_7,\ X_8,\ X_9
+\end{aligned}
+$$
+
+Les facteurs pourraient également être autorisés à corréler si cette relation est substantiellement plausible.
+
+Le point important n'est pas la syntaxe utilisée pour estimer le modèle. C'est le changement de logique : **la structure est maintenant une hypothèse à confronter aux données**.
+
+## Une nouvelle question : l'ajustement du modèle
+
+L'AFE nous conduit principalement à examiner les loadings, les communalités, les corrélations entre facteurs, les résidus et l'interprétation de la solution.
+
+En AFC, la structure étant explicitement spécifiée, on peut demander à quel point le modèle dans son ensemble reproduit les relations observées. Plusieurs indices d'ajustement sont alors couramment examinés, notamment le $\chi^2$, le RMSEA, le CFI, le TLI et le SRMR.
+
+Ces indices ne constituent pas des verdicts indépendants. Ils décrivent différentes facettes de l'écart entre le modèle proposé et les données, et leur lecture doit rester contextualisée.
+
+::: {.callout-note icon=false}
+## 📘 Un vocabulaire déjà rencontré
+
+Si vous avez utilisé l'extraction **Maximum Likelihood** dans AnafacExp, certains noms vous sont déjà familiers : $\chi^2$, RMSEA, CFI et TLI apparaissent dans les indices d'ajustement disponibles avec ML.
+
+En AFC, ces indices prennent une place encore plus centrale parce que l'on évalue maintenant un **modèle explicitement spécifié**.
+:::
+
+## Le test du chi carré
+
+Le test du $\chi^2$ évalue l'hypothèse d'un **ajustement exact** : la matrice de covariance impliquée par le modèle correspond-elle exactement à celle de la population ?
+
+Un résultat statistiquement significatif indique que cette hypothèse d'ajustement exact est rejetée. Cependant, le test devient très sensible lorsque l'échantillon est grand; de petites différences entre le modèle et les données peuvent alors suffire à produire une valeur de $p$ très faible.
+
+Il est donc rarement judicieux de juger un modèle uniquement à partir du $\chi^2$. Comme dans AnafacExp avec l'estimation ML, ce résultat doit être lu conjointement avec d'autres indices et avec la qualité substantielle de la structure.
+
+## Le RMSEA
+
+Le **RMSEA** (*Root Mean Square Error of Approximation*) cherche à quantifier l'erreur d'approximation du modèle en tenant compte de sa complexité.
+
+Une valeur plus faible indique généralement une meilleure approximation. L'intervalle de confiance du RMSEA fournit également une information importante, car il rappelle que l'indice lui-même est estimé à partir d'un échantillon.
+
+Des seuils comme .05, .06 ou .08 sont fréquemment cités dans la littérature. Ils peuvent servir de repères, mais ne doivent pas être transformés en frontières absolues entre un modèle « acceptable » et un modèle « mauvais ».
+
+## CFI et TLI
+
+Le **CFI** et le **TLI** comparent le modèle proposé à un modèle de référence beaucoup plus restrictif, dans lequel les variables sont essentiellement considérées comme non corrélées.
+
+Des valeurs plus élevées indiquent que le modèle proposé représente une amélioration plus importante par rapport à cette référence.
+
+Comme pour le RMSEA, des conventions autour de .90 ou .95 sont souvent utilisées. Leur fonction est de faciliter l'évaluation, pas de remplacer l'analyse du modèle, de ses paramètres et de son sens théorique.
+
+## SRMR
+
+Le **SRMR** (*Standardized Root Mean Square Residual*) résume l'ampleur moyenne des différences standardisées entre les relations observées et celles reproduites par le modèle.
+
+Son interprétation rejoint donc une idée déjà développée dans le chapitre sur les résidus de l'AFE : un modèle convaincant doit reproduire raisonnablement les relations observées, et l'examen de ces écarts complète les indices globaux.
+
+## Exemple : Holzinger et Swineford
+
+Les données de Holzinger et Swineford constituent un exemple classique de structure à trois dimensions. Elles comprennent notamment neuf variables souvent associées à des aptitudes visuelles, textuelles et de vitesse.
+
+Le modèle à trois facteurs suivant peut être considéré comme une hypothèse confirmatoire simple :
+
+$$
+\begin{aligned}
+F_1 &\rightarrow X_1,\ X_2,\ X_3 \\
+F_2 &\rightarrow X_4,\ X_5,\ X_6 \\
+F_3 &\rightarrow X_7,\ X_8,\ X_9
+\end{aligned}
+$$
+
+Le code qui estime ce modèle reste ici dans l'arrière-boutique du manuel.
+
+```{r}
+#| label: tbl-afc-hs
+#| tbl-cap: "Indices d'ajustement d'un modèle AFC à trois facteurs — Holzinger et Swineford"
+#| echo: false
+#| cache: true
+
+data(
+  HolzingerSwineford1939,
+  package = "lavaan"
+)
+
+hs <- HolzingerSwineford1939[
+  ,
+  paste0(
+    "x",
+    1:9
+  )
+]
+
+modele_hs <- "
+  F1 =~ x1 + x2 + x3
+  F2 =~ x4 + x5 + x6
+  F3 =~ x7 + x8 + x9
+"
+
+fit_hs <- lavaan::cfa(
+  modele_hs,
+  data = hs,
+  estimator = "MLR"
+)
+
+indices_hs <- lavaan::fitMeasures(
+  fit_hs,
+  c(
+    "chisq",
+    "df",
+    "pvalue",
+    "rmsea",
+    "rmsea.ci.lower",
+    "rmsea.ci.upper",
+    "cfi",
+    "tli",
+    "srmr"
+  )
+)
+
+data.frame(
+  Indice = c(
+    "χ²",
+    "Degrés de liberté",
+    "Valeur de p",
+    "RMSEA",
+    "IC 90 % RMSEA",
+    "CFI",
+    "TLI",
+    "SRMR"
+  ),
+  Valeur = c(
+    round(
+      indices_hs["chisq"],
+      2
+    ),
+    round(
+      indices_hs["df"],
+      0
+    ),
+    if (
+      indices_hs["pvalue"] < .001
+    ) {
+      "< .001"
+    } else {
+      round(
+        indices_hs["pvalue"],
+        3
+      )
+    },
+    round(
+      indices_hs["rmsea"],
+      3
+    ),
+    paste0(
+      "[",
+      round(
+        indices_hs["rmsea.ci.lower"],
+        3
+      ),
+      ", ",
+      round(
+        indices_hs["rmsea.ci.upper"],
+        3
+      ),
+      "]"
+    ),
+    round(
+      indices_hs["cfi"],
+      3
+    ),
+    round(
+      indices_hs["tli"],
+      3
+    ),
+    round(
+      indices_hs["srmr"],
+      3
+    )
+  ),
+  check.names = FALSE
+) |>
+  afe_kable(
+  )
+```
+
+Le tableau doit être interprété comme un **profil d'ajustement**. Aucun indice ne suffit à lui seul à déterminer si le modèle est substantiellement convaincant.
+
+Il faut également examiner les loadings estimés, les corrélations entre facteurs, les résidus, la cohérence des paramètres et surtout la plausibilité de la structure proposée.
+
+## De l'AFE au modèle confirmatoire : ce qui doit être conservé
+
+Une AFE ne produit pas automatiquement un modèle AFC prêt à être validé. Le passage exige un travail d'interprétation.
+
+Les variables associées à chaque facteur doivent d'abord former un ensemble substantiellement cohérent. Les variables présentant de fortes associations avec plusieurs facteurs doivent être examinées attentivement. Un facteur défini par très peu d'indicateurs peut également poser problème lorsqu'il devient une dimension confirmatoire.
+
+Le modèle AFC est donc construit à partir **de la solution interprétée**, pas à partir d'une règle mécanique comme « tout loading supérieur à .35 devient automatiquement un lien dans l'AFC ».
+
+::: {.callout-important}
+## Le seuil ne construit pas le modèle
+
+Un seuil de loading peut aider à repérer les associations importantes dans l'AFE.
+
+Il ne doit pas servir à générer automatiquement un modèle confirmatoire sans examiner le contenu des variables.
+
+Une AFC doit représenter une hypothèse substantielle, pas simplement une transformation algorithmique d'un tableau de loadings.
+:::
+
+## Pourquoi utiliser de nouvelles données ?
+
+Lorsque l'AFE sert à découvrir la structure dans un échantillon, cette structure bénéficie nécessairement des particularités de cet échantillon. Certaines associations peuvent refléter de véritables caractéristiques de la population; d'autres peuvent être en partie dues aux fluctuations d'échantillonnage.
+
+Tester exactement cette structure dans le même échantillon ne constitue donc pas une validation indépendante. Le modèle confirmatoire a déjà été influencé par les données sur lesquelles il est évalué.
+
+La démarche la plus convaincante consiste à effectuer l'AFE dans un échantillon exploratoire et l'AFC dans **un nouvel échantillon**.
+
+::: {.callout-warning}
+## Éviter le double usage des mêmes données
+
+Une AFC effectuée immédiatement après une AFE sur exactement les mêmes observations peut être utile à titre descriptif, mais elle ne fournit pas une confirmation indépendante de la structure découverte.
+
+Lorsque l'objectif est véritablement confirmatoire, il faut idéalement recueillir un nouvel échantillon.
+:::
+
+## Et si l'on ne possède qu'un seul échantillon ?
+
+Il est parfois impossible d'obtenir immédiatement de nouvelles données. Une possibilité consiste alors à diviser l'échantillon en deux parties : une première pour l'exploration et une seconde pour la confirmation.
+
+Cette solution comporte toutefois un coût. Chaque analyse repose alors sur moins d'observations, ce qui peut rendre l'AFE et l'AFC moins précises. Un partage mécanique en deux moitiés n'est donc pas toujours préférable à une stratégie bien planifiée de réplication future.
+
+La décision dépend de la taille de l'échantillon, de l'objectif de l'étude et de la possibilité de recueillir ultérieurement de nouvelles données. L'idée fondamentale reste la même : **exploration et confirmation gagnent à reposer sur des informations indépendantes**.
+
+## Les indices de modification
+
+Une AFC peut révéler qu'un modèle ne reproduit pas parfaitement certaines relations entre variables. Les logiciels confirmatoires proposent alors souvent des **indices de modification**, qui estiment l'amélioration potentielle de l'ajustement si une contrainte particulière était relâchée.
+
+Par exemple, un indice peut suggérer qu'un item possède aussi une association avec un deuxième facteur ou que deux résidus partagent une relation non représentée par le modèle.
+
+Ces informations peuvent être utiles pour comprendre **où** le modèle échoue. Elles deviennent dangereuses lorsqu'elles sont utilisées comme une procédure automatique d'amélioration.
+
+::: {.callout-warning}
+## Une modification doit avoir un sens
+
+Ajouter un paramètre uniquement parce qu'un indice de modification est élevé transforme progressivement le modèle en description de l'échantillon particulier qui a servi à l'estimer.
+
+Une modification devrait être défendable substantiellement et, idéalement, vérifiée ensuite sur d'autres données.
+:::
+
+## Comparer des modèles alternatifs
+
+L'un des intérêts de l'AFC est de permettre la comparaison de modèles théoriques différents.
+
+On peut par exemple se demander si cinq facteurs distincts sont nécessaires, si certaines dimensions pourraient être regroupées ou si un facteur plus général doit être représenté. Les modèles peuvent alors être comparés à partir de leur ajustement, de leur parcimonie et de leur interprétabilité.
+
+Cette possibilité marque une différence importante avec l'AFE. L'AFE aide à découvrir quelles structures méritent d'être envisagées; l'AFC permet de confronter explicitement plusieurs hypothèses sur l'organisation des variables.
+
+Une meilleure valeur d'un indice ne suffit toutefois pas à rendre un modèle théoriquement préférable. Comme tout au long de ce manuel, **la statistique informe le jugement sans le remplacer**.
+
+## Fiabilité et validité dans une perspective confirmatoire
+
+Le chapitre précédent a présenté alpha, oméga, AVE et validité discriminante. L'AFC fournit un cadre particulièrement naturel pour approfondir ces questions parce que le modèle de mesure est désormais explicitement spécifié.
+
+Les loadings confirmatoires peuvent être utilisés pour évaluer la fiabilité composite et la variance moyenne extraite. Les corrélations entre facteurs permettent d'examiner leur distinction, tandis que d'autres approches comme le HTMT peuvent compléter l'évaluation de la validité discriminante.
+
+Ces analyses sont importantes dans une démarche de validation d'instrument, mais elles dépassent l'objectif principal d'AnafacExp. Le rôle du présent chapitre est surtout de montrer **où conduit l'AFE lorsque l'on souhaite tester formellement la structure découverte**.
+
+## Où AnafacExp s'arrête
+
+AnafacExp est une application consacrée à l'**analyse factorielle exploratoire**. Elle permet de préparer les données, examiner leur adéquation, étudier le nombre de facteurs, choisir l'extraction et la rotation, interpréter les loadings, examiner la fiabilité, bootstrapper les estimations et comparer ACP et AFE.
+
+Elle ne cherche pas à devenir une application d'AFC. Cette limite est volontaire : une analyse confirmatoire introduit un ensemble de nouvelles décisions qui méritent leur propre environnement pédagogique.
+
+::: {.callout-tip icon=false}
+## 📘 Pour poursuivre : l'AFC avec lavaan
+
+AnafacExp s'arrête volontairement à l'analyse factorielle exploratoire. 
+Pour apprendre à spécifier, estimer et interpréter une analyse factorielle 
+confirmatoire avec **lavaan**, vous pouvez poursuivre avec le document :
+
+**[Analyse factorielle confirmatoire avec lavaan](https://dcstats.org/CIQSSlavaan/CIQSS_Lavaan2.html)**
+
+Cette ressource prolonge directement la démarche présentée dans ce chapitre : 
+la structure mise en évidence par l'AFE devient alors un modèle de mesure 
+explicitement spécifié et évalué dans un cadre confirmatoire.
+:::
+
+::: {.callout-note icon=false}
+## 🖥️ AnafacExp et les autres logiciels
+
+L'onglet **📄 Rapport → Reproduire l'analyse** d'AnafacExp (@fig-app-syntaxe-r) permet de reproduire l'**AFE courante** dans différents environnements : R avec `psych`, R avec `EFAtools`, Stata et SPSS.
+
+Cette fonction est utile lorsque vous souhaitez refaire l'analyse exploratoire dans le logiciel que vous utilisez habituellement.
+
+L'AFC présentée dans ce chapitre constitue l'étape suivante de la démarche et doit être réalisée avec un logiciel offrant des fonctions confirmatoires appropriées.
+:::
+
+![Syntaxe R (psych) générée automatiquement à partir de la solution courante, onglet 📄 Rapport → Reproduire l'analyse.](images/fig11_1.png){#fig-app-syntaxe-r}
+
+## Du parcours AnafacExp à l'AFC
+
+Le passage vers une démarche confirmatoire peut être résumé par une progression simple.
+
+Dans AnafacExp, on commence par déterminer si les données permettent raisonnablement une AFE. On examine ensuite plusieurs nombres de facteurs, on estime les solutions candidates et on recherche une structure claire et interprétable.
+
+Une fois la solution retenue, on examine sa fiabilité et son incertitude. Si la structure paraît suffisamment cohérente pour devenir une hypothèse de mesure, elle peut alors être formulée explicitement dans une AFC et évaluée sur de nouvelles données.
+
+Le passage de l'exploration à la confirmation n'est donc pas un bouton supplémentaire à cliquer. Il correspond à **un changement d'étape dans le raisonnement scientifique**.
+
+## Ce qu'il faut retenir
+
+L'AFE et l'AFC appartiennent à la même famille de modèles factoriels, mais elles répondent à des objectifs différents. L'AFE aide à découvrir une structure plausible; l'AFC évalue une structure spécifiée.
+
+Une solution exploratoire ne devrait pas être transformée automatiquement en modèle confirmatoire à partir d'un seuil de loading. Le contenu des variables, les associations multiples et le sens substantiel des facteurs doivent guider la spécification.
+
+La confirmation est plus convaincante lorsqu'elle repose sur des données différentes de celles qui ont servi à explorer la structure. Une AFC effectuée sur le même échantillon peut fournir des informations, mais elle ne constitue pas une validation indépendante.
+
+Enfin, les indices d'ajustement et les indices de modification sont des outils de diagnostic. Ils ne remplacent ni la théorie ni l'interprétation.
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est problématique | Ce qu'il faut faire à la place |
+|---|---|---|
+| Convertir mécaniquement un seuil de loading en modèle confirmatoire | Ignore le jugement substantif sur le contenu des variables | Utiliser le seuil comme point de départ, pas comme règle automatique de spécification |
+| Estimer une AFC sur le même échantillon que l'AFE et parler de « confirmation » | Le modèle a été construit à partir des particularités de cet échantillon précis | Utiliser un nouvel échantillon, ou nuancer fortement les conclusions si impossible |
+| Juger un modèle uniquement à partir des indices globaux | De bons indices globaux peuvent coexister avec des loadings faibles ou des facteurs mal distingués | Examiner aussi les paramètres locaux et l'interprétation substantielle |
+| Accepter un indice de modification uniquement pour son effet statistique | Une amélioration du $\chi^2$ sans justification théorique capitalise sur le hasard de l'échantillon | Exiger un sens théorique avant toute modification, et valider idéalement sur de nouvelles données |
+| Attendre qu'AnafacExp intègre un module d'AFC complet | Cette limite est volontaire ; l'AFC mérite son propre environnement pédagogique | Poursuivre avec la ressource lavaan dédiée pour apprendre l'AFC |
+
+## Quiz
+
+::: {.callout-note}
+## Question 1 (numérique)
+
+Combien d'environnements logiciels différents l'onglet **Reproduire l'analyse** d'AnafacExp permet-il de reproduire l'AFE courante (R-psych, R-EFAtools, Stata, SPSS) ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**4.** Cette fonction reproduit l'analyse exploratoire, pas l'AFC — celle-ci doit être réalisée avec un logiciel offrant des fonctions confirmatoires appropriées, comme lavaan.
+:::
+
+::: {.callout-note}
+## Question 2 (vrai ou faux)
+
+Vrai ou faux : une AFC estimée sur le même échantillon que l'AFE qui l'a inspirée constitue une confirmation indépendante de la structure.
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**Faux.** Le modèle confirmatoire a été construit à partir des particularités de cet échantillon précis. L'AFC peut montrer comment la structure se comporte dans ces données, mais une confirmation réellement indépendante exige idéalement un nouvel échantillon.
+:::
+
+::: {.callout-note}
+## Question 3 (diagnostic de scénario)
+
+Un modèle AFC obtient un CFI de .96 et un RMSEA de .04 — un bon ajustement global — mais deux facteurs corrèlent à .93 et un item a un loading de .18. Le chercheur conclut que le modèle est excellent. Qu'en pensez-vous ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+Les indices globaux ne suffisent pas à eux seuls. Une corrélation de .93 entre deux facteurs remet en question leur distinction substantielle — ils mesurent peut-être une seule et même dimension. Un loading de .18 indique qu'un item représente très mal son facteur. Un modèle peut donc bien reproduire l'ensemble des données tout en cachant des problèmes locaux importants qui méritent d'être examinés avant de conclure à un « excellent » modèle.
+:::
+
+## Exercices
+
+**Exercice 11.1.** Dans AnafacExp, chargez les données **Holzinger & Swineford (1939)** et estimez une AFE à trois facteurs avec une rotation oblique.
+
+À partir des loadings, proposez une structure confirmatoire : quelles variables associeriez-vous principalement à chacun des trois facteurs ? Y a-t-il des variables dont l'affectation vous semble ambiguë ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 11.1
+
+Une structure relativement claire devrait permettre de regrouper plusieurs variables sous trois dimensions principales.
+
+L'objectif n'est toutefois pas de convertir mécaniquement tous les loadings dépassant un seuil en liens confirmatoires. Une variable présentant plusieurs associations importantes doit être examinée substantiellement avant de décider comment elle serait représentée dans une AFC.
+
+L'exercice consiste donc à passer d'un résultat exploratoire à une **hypothèse de modèle**, et non à générer automatiquement une syntaxe.
+:::
+
+**Exercice 11.2.** Un chercheur réalise une AFE sur 500 participants, choisit une solution à quatre facteurs, puis effectue immédiatement une AFC de cette même structure sur les mêmes 500 participants. Il écrit ensuite : « la structure à quatre facteurs a été confirmée ».
+
+Pourquoi cette formulation est-elle trop forte ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 11.2
+
+Le modèle AFC a été construit à partir des particularités du même échantillon qui sert ensuite à l'évaluer.
+
+L'AFC peut montrer comment la structure spécifiée se comporte dans ces données, mais elle n'apporte pas une confirmation indépendante de la solution exploratoire.
+
+Une affirmation confirmatoire plus forte nécessiterait idéalement un nouvel échantillon ou une autre stratégie permettant une évaluation indépendante.
+:::
+
+**Exercice 11.3.** Une AFC présente un CFI relativement élevé et un RMSEA raisonnable, mais plusieurs loadings sont très faibles et deux facteurs sont extrêmement fortement corrélés.
+
+Pourquoi serait-il incorrect de conclure uniquement à partir des indices globaux que le modèle est satisfaisant ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 11.3
+
+Les indices globaux résument la reproduction générale des données, mais ils ne garantissent pas que chaque partie du modèle possède une interprétation convaincante.
+
+Des loadings faibles peuvent indiquer que certains indicateurs représentent mal leur facteur. Une corrélation très élevée entre deux facteurs peut remettre en question leur distinction substantielle.
+
+Il faut donc examiner simultanément ajustement global, paramètres locaux et interprétation du modèle.
+:::
+
+**Exercice 11.4.** Un indice de modification suggère d'ajouter un loading d'un item sur un deuxième facteur. L'ajout ferait sensiblement diminuer le $\chi^2$.
+
+Quelles questions devriez-vous poser avant de modifier le modèle ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 11.4
+
+Il faut d'abord demander si cette association possède un sens théorique ou substantiel. Il faut également vérifier si une association similaire avait déjà été observée dans l'AFE et si elle peut refléter une propriété réelle de l'item plutôt qu'une particularité de l'échantillon confirmatoire.
+
+L'amélioration statistique attendue constitue une information utile, mais elle ne suffit pas à justifier la modification.
+
+Toute modification importante devrait idéalement être évaluée ensuite dans de nouvelles données.
+:::
+
+**Exercice 11.5.** Expliquez en quelques paragraphes le parcours complet suivant :
+
+**AnafacExp → AFE interprétable → nouvelle collecte de données → AFC.**
+
+Précisez ce que chacune des deux analyses apporte et pourquoi elles ne doivent pas être considérées comme deux façons interchangeables d'effectuer la même analyse.
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 11.5
+
+AnafacExp permet d'explorer la structure des variables en examinant l'adéquation, le nombre de facteurs, les méthodes d'extraction, les rotations, les loadings, les communalités, la fiabilité et l'incertitude des estimations. Cette étape permet de formuler une représentation factorielle plausible et substantiellement interprétable.
+
+Une nouvelle collecte de données fournit ensuite l'occasion d'évaluer cette représentation sans utiliser exactement l'information qui a servi à la découvrir. L'AFC transforme alors la structure exploratoire en un modèle spécifié et examine dans quelle mesure ce modèle est compatible avec les nouvelles observations.
+
+L'AFE sert donc principalement à **découvrir et construire une hypothèse factorielle**, tandis que l'AFC sert à **mettre cette hypothèse à l'épreuve**.
+:::

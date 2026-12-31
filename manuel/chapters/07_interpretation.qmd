@@ -1,0 +1,711 @@
+# Interprétation d'une solution factorielle {#sec-interpretation}
+
+```{r}
+#| label: setup
+#| include: false
+
+source("_setup.R")
+
+data(
+  bfi,
+  package = "psych"
+)
+
+vars <- c(
+  paste0("N", 1:5),
+  paste0("E", 1:5),
+  paste0("O", 1:5),
+  paste0("A", 1:5),
+  paste0("C", 1:5)
+)
+
+bfi_items <- bfi[, vars]
+
+bfi_items <- bfi_items[
+  complete.cases(bfi_items),
+]
+
+res_bfi <- psych::fa(
+  bfi_items,
+  nfactors = 5,
+  fm = "pa",
+  rotate = "oblimin",
+  missing = TRUE
+)
+
+lam <- as.data.frame(
+  unclass(
+    res_bfi$loadings
+  )
+)
+```
+
+::: {.callout-tip}
+## Objectifs d'apprentissage
+
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- Interpréter un loading selon qu'il provient d'une rotation orthogonale ou oblique
+- Distinguer le rôle du signe et celui de la magnitude d'un loading
+- Nommer un facteur à partir de l'ensemble des variables qui le définissent, pas seulement de la plus élevée
+- Interpréter une association d'une variable avec plusieurs facteurs sans conclure automatiquement à un problème
+- Combiner loadings, communalités et corrélations entre facteurs dans une démarche d'interprétation systématique
+:::
+
+::: {.callout-important}
+## Idée centrale
+
+Interpréter une solution factorielle ne consiste pas à repérer le plus grand loading de chaque variable. Cela exige de considérer conjointement le signe et la magnitude des loadings, les communalités, les associations avec plusieurs facteurs et, le cas échéant, les corrélations entre facteurs. Une solution statistiquement propre qui ne peut recevoir aucune interprétation substantielle cohérente demeure une solution peu convaincante.
+:::
+
+::: {.callout-warning}
+## Pièges classiques
+
+- Nommer un facteur uniquement à partir de la variable ayant le loading le plus élevé
+- Traiter le seuil de loading comme une frontière statistique plutôt qu'un outil d'affichage
+- Interpréter un loading négatif comme une erreur plutôt que comme le pôle opposé d'un même continuum
+- Conclure automatiquement qu'une variable à association multiple (cross-loading) doit être retirée
+- Juger l'importance d'une variable à partir d'un seul graphique à deux facteurs, alors que la solution en comporte davantage
+:::
+
+## Après l'estimation : donner un sens à la solution
+
+Une analyse factorielle ne se termine pas lorsque les facteurs ont été extraits et tournés. Il faut encore déterminer ce que représente chaque dimension, quelles variables contribuent réellement à son interprétation et si la structure obtenue forme un ensemble substantiellement cohérent.
+
+Cette étape est centrale parce qu'un facteur n'arrive pas avec une étiquette prédéfinie. Les expressions « Facteur 1 », « Facteur 2 » ou « F3 » ne sont que des identifiants numériques. Leur signification doit être inférée à partir du contenu des variables qui leur sont associées.
+
+L'interprétation doit donc combiner plusieurs informations : les loadings, leur signe, les communalités, les associations avec plusieurs facteurs, les relations entre facteurs et le sens substantiel des variables.
+
+::: {.callout-note icon=false}
+## 🖥️ Dans AnafacExp
+
+Dans **🔬 Analyse** (@fig-app-loadings), plusieurs sous-onglets correspondent directement aux éléments étudiés dans ce chapitre :
+
+- **Loadings & Communalités**;
+- **Variance & Corrélations**;
+- **📈 Graphique**;
+- **💬 Interprétation**.
+
+Le panneau latéral contient également le curseur **« Afficher les associations à partir de »**, qui masque les valeurs faibles afin de faciliter la lecture. Ce seuil est un outil d'affichage et d'interprétation; il ne décide pas automatiquement quels items sont « bons » ou « mauvais ».
+:::
+
+![Tableaux des loadings (seuil à .35) et des communalités dans AnafacExp, onglet 🔬 Analyse → Loadings \& Communalités.](images/fig7_1.png){#fig-app-loadings}
+
+## Que représente un loading ?
+
+Le loading $\lambda_{ij}$ décrit l'association entre une variable $X_i$ et un facteur $F_j$. Son interprétation dépend toutefois du type de rotation utilisé.
+
+Avec une rotation orthogonale, les facteurs ne sont pas corrélés. Le loading peut alors être interprété comme la corrélation entre la variable et le facteur. Une valeur élevée en valeur absolue indique une relation forte; une valeur proche de zéro indique une relation faible.
+
+Avec une rotation oblique, les facteurs peuvent être corrélés. Les loadings de la matrice de pattern décrivent alors l'association propre d'un facteur avec une variable lorsque les autres facteurs sont pris en compte. Ils ne doivent donc pas être assimilés directement à des corrélations simples.
+
+Cette distinction est importante, mais elle ne change pas le principe général de lecture : **plus la valeur absolue du loading est élevée, plus la variable contribue à définir le facteur correspondant**, toutes choses égales par ailleurs.
+
+## Le signe du loading
+
+Le signe indique le sens de l'association. Un loading positif signifie que des valeurs élevées sur le facteur sont associées à des valeurs élevées sur la variable. Un loading négatif signifie que des valeurs élevées sur le facteur sont associées à des valeurs plus faibles sur cette variable.
+
+Les signes ne doivent pas être interprétés isolément. L'orientation d'un facteur peut être renversée sans modifier sa signification statistique : un facteur dont tous les loadings changeraient de signe représenterait exactement la même dimension, mais orientée dans le sens opposé.
+
+Ce qui importe est donc la **configuration relative des signes** à l'intérieur du facteur. Lorsque certaines variables ont de forts loadings positifs et d'autres de forts loadings négatifs, le facteur peut représenter un continuum opposant deux pôles substantiels.
+
+::: {.callout-tip}
+## Deux pôles peuvent définir le même facteur
+
+Supposons qu'un facteur présente des loadings positifs élevés pour des items comme *nerveux* et *anxieux*, et des loadings négatifs pour *calme* et *détendu*.
+
+Il ne s'agit pas de deux facteurs différents. Ces variables peuvent décrire les deux pôles d'une même dimension, par exemple un continuum allant de la stabilité émotionnelle au névrosisme.
+:::
+
+## La magnitude des loadings
+
+Des conventions historiques proposent parfois des catégories telles que « faible », « acceptable », « bon » ou « excellent » à partir de seuils fixes. Ces repères peuvent être utiles pour développer une intuition, mais ils ne constituent pas des frontières naturelles.
+
+Un loading de .29 n'est pas substantiellement différent d'un loading de .31 simplement parce qu'un seuil d'affichage a été fixé à .30. De même, un loading relativement élevé n'est pas automatiquement intéressant si la variable présente aussi une association importante avec plusieurs autres facteurs.
+
+La magnitude doit donc être interprétée dans son contexte : taille de l'échantillon, nombre de variables, qualité de la solution, communalités, structure des autres loadings et sens théorique des indicateurs.
+
+::: {.callout-note icon=false}
+## 📘 Le seuil comme aide à la lecture
+
+Dans une grande matrice de loadings, masquer les petites valeurs facilite énormément la lecture. Des seuils autour de .30 ou .35 sont souvent utilisés à cette fin.
+
+Le seuil ne crée toutefois aucune propriété statistique nouvelle. Il sert à **mettre en évidence la structure**, pas à transformer une variable en variable pertinente ou non pertinente.
+:::
+
+## Masquer les petites valeurs pour voir la structure
+
+L'exemple du BFI permet de montrer l'intérêt pratique d'un seuil d'affichage.
+
+```{r}
+#| label: tbl-loadings-masques
+#| echo: false
+#| tbl-cap: "Matrice des loadings — BFI. Les valeurs inférieures à .30 en valeur absolue sont masquées pour faciliter la lecture."
+
+seuil <- 0.30
+
+lam_disp <- round(
+  lam,
+  3
+)
+
+lam_disp[
+  abs(
+    lam_disp
+  ) < seuil
+] <- NA
+
+afe_kable(
+  lam_disp,
+  na.string = "·"
+)
+```
+
+Une fois les petites valeurs masquées, les regroupements deviennent généralement plus visibles. On peut identifier les variables qui contribuent principalement à chaque facteur et repérer celles dont la structure est moins nette.
+
+Il faut cependant toujours conserver à l'esprit que les valeurs masquées existent encore. Lorsqu'une interprétation semble ambiguë, réduire temporairement le seuil dans AnafacExp peut être utile pour examiner les associations secondaires.
+
+## Nommer un facteur
+
+Nommer un facteur ne consiste pas simplement à repérer la variable ayant le plus grand loading. Il faut examiner **l'ensemble des variables qui contribuent à la dimension** et chercher ce qu'elles ont en commun.
+
+Une bonne étiquette factorielle doit résumer le contenu du groupe sans être plus précise que les variables elles-mêmes. Si un facteur regroupe des items portant sur l'inquiétude, la tension et la nervosité, une interprétation en termes de névrosisme ou d'affectivité négative peut être plausible. Si les variables sont hétérogènes et ne partagent aucun sens clair, il faut résister à la tentation de leur imposer artificiellement un nom.
+
+L'interprétation doit également tenir compte des loadings négatifs. Un facteur peut être défini par l'opposition entre deux ensembles de variables plutôt que par un seul groupe homogène.
+
+```{r}
+#| label: tbl-nommer-facteurs
+#| tbl-cap: "Variables contribuant à l'interprétation des facteurs — BFI"
+#| echo: false
+
+seuil_nom <- 0.35
+
+synthese_facteurs <- lapply(
+  seq_len(
+    ncol(lam)
+  ),
+  function(j) {
+
+    items_pos <- rownames(lam)[
+      !is.na(lam[, j]) &
+      lam[, j] >= seuil_nom
+    ]
+
+    items_neg <- rownames(lam)[
+      !is.na(lam[, j]) &
+      lam[, j] <= -seuil_nom
+    ]
+
+    data.frame(
+      Facteur = paste0(
+        "F",
+        j
+      ),
+      `Associations positives` = if (
+        length(items_pos) > 0
+      ) {
+        paste(
+          items_pos,
+          collapse = ", "
+        )
+      } else {
+        "—"
+      },
+      `Associations négatives` = if (
+        length(items_neg) > 0
+      ) {
+        paste(
+          items_neg,
+          collapse = ", "
+        )
+      } else {
+        "—"
+      },
+      check.names = FALSE
+    )
+  }
+)
+
+afe_kable(
+  do.call(
+    rbind,
+    synthese_facteurs
+  )
+)
+```
+
+::: {.callout-note icon=false}
+## 🖥️ Dans AnafacExp
+
+Le sous-onglet **💬 Interprétation** (@fig-app-interpretation) résume automatiquement, pour chaque facteur, les associations positives et négatives qui dépassent le seuil d'affichage choisi.
+
+Utilisez ce résumé comme un point de départ. L'application peut identifier les variables qui contribuent à un facteur, mais **elle ne peut pas décider à votre place ce que signifie substantiellement leur regroupement**.
+:::
+
+![Synthèse automatique des associations par facteur, onglet 🔬 Analyse → 💬 Interprétation.](images/fig7_3.png){#fig-app-interpretation}
+
+## Les associations avec plusieurs facteurs
+
+Une variable peut présenter des loadings appréciables sur plusieurs facteurs. On parle souvent de **cross-loading**, ou d'association multiple.
+
+Cette situation n'est pas automatiquement une erreur. Certains indicateurs mesurent réellement plusieurs aspects d'un phénomène. Un item sur la difficulté à parler en public, par exemple, pourrait refléter à la fois l'anxiété et l'introversion.
+
+Une association multiple devient surtout importante lorsqu'elle rend difficile l'interprétation de la variable ou la distinction entre les facteurs. Il faut alors examiner l'amplitude relative des loadings, le contenu de l'item, la corrélation entre facteurs et le comportement de la variable dans des solutions voisines.
+
+```{r}
+#| label: tbl-cross-loadings
+#| tbl-cap: "Variables présentant des associations appréciables avec plusieurs facteurs"
+#| echo: false
+
+seuil_cross <- 0.30
+
+cross <- rownames(lam)[
+  apply(
+    abs(lam) >= seuil_cross,
+    1,
+    sum
+  ) > 1
+]
+
+if (
+  length(cross) > 0
+) {
+
+  cross_df <- do.call(
+    rbind,
+    lapply(
+      cross,
+      function(item) {
+
+        facs <- which(
+          abs(
+            lam[item, ]
+          ) >= seuil_cross
+        )
+
+        data.frame(
+          Variable = item,
+          Associations = paste(
+            paste0(
+              "F",
+              facs,
+              " = ",
+              round(
+                lam[item, facs],
+                3
+              )
+            ),
+            collapse = " ; "
+          )
+        )
+      }
+    )
+  )
+
+  afe_kable(
+    cross_df
+  )
+
+} else {
+
+  cat(
+    "Aucune association multiple n'apparaît au seuil retenu."
+  )
+}
+```
+
+Le nombre de variables ainsi identifiées dépend nécessairement du seuil choisi. C'est une raison supplémentaire pour ne pas transformer la notion de cross-loading en règle mécanique.
+
+## Les variables faiblement associées
+
+Certaines variables peuvent ne présenter aucun loading important sur les facteurs retenus. Elles sont alors **faiblement représentées du point de vue de la structure des loadings**.
+
+Cette situation peut avoir plusieurs explications : la variable mesure un contenu plus spécifique, la solution contient trop peu de facteurs, le construit est mal représenté ou l'indicateur comporte beaucoup de variance unique.
+
+Il ne faut pas conclure automatiquement qu'elle doit être retirée. Une variable théoriquement importante peut mériter d'être conservée même si elle est moins fortement représentée, tandis qu'une variable apparemment forte peut être peu utile si son contenu est redondant ou difficile à interpréter.
+
+## Les communalités complètent les loadings
+
+Les loadings indiquent comment une variable est associée aux différents facteurs. La communalité répond à une autre question : **quelle proportion de la variance de cette variable est représentée par l'ensemble des facteurs communs ?**
+
+Une variable peut avoir un loading principal relativement élevé tout en possédant une communalité modeste si le reste de sa variance demeure largement unique. À l'inverse, plusieurs loadings modérés peuvent ensemble produire une communalité importante.
+
+```{r}
+#| label: tbl-communalites
+#| echo: false
+#| tbl-cap: "Communalités et unicités — BFI"
+
+df_h2 <- data.frame(
+  Variable = names(
+    res_bfi$communality
+  ),
+  `h²` = round(
+    res_bfi$communality,
+    3
+  ),
+  `u²` = round(
+    res_bfi$uniquenesses,
+    3
+  ),
+  check.names = FALSE
+)
+
+afe_kable(
+  df_h2
+)
+```
+
+Les communalités ne doivent pas être classées automatiquement en « bonnes », « moyennes » ou « mauvaises ». Une valeur relativement faible signale plutôt qu'une variable est moins bien représentée par la solution et mérite une attention plus grande.
+
+::: {.callout-tip}
+## Examiner une variable dans son ensemble
+
+Lorsqu'une variable semble problématique, examinez au moins quatre éléments :
+
+- son loading principal;
+- ses associations secondaires;
+- sa communalité;
+- son importance substantielle.
+
+Une décision raisonnable repose sur cette combinaison, et non sur un seuil unique.
+:::
+
+## Le graphique des loadings
+
+Une matrice de loadings peut devenir difficile à lire lorsque le nombre de variables augmente. Le graphique permet de représenter les variables dans l'espace défini par deux facteurs.
+
+Chaque point représente une variable. Sa position indique la force et le sens de son association avec les deux dimensions affichées. Des variables proches les unes des autres présentent des profils d'association semblables sur ces axes.
+
+```{r}
+#| label: fig-loadings-graphique
+#| echo: false
+#| fig-cap: "Graphique des loadings sur deux dimensions de la solution BFI."
+#| fig-height: 7
+
+df_plot <- data.frame(
+  Variable = rownames(lam),
+  F1 = lam[, 1],
+  F2 = lam[, 2],
+  Groupe = c(
+    rep(
+      "Névrosisme",
+      5
+    ),
+    rep(
+      "Extraversion",
+      5
+    ),
+    rep(
+      "Ouverture",
+      5
+    ),
+    rep(
+      "Agréabilité",
+      5
+    ),
+    rep(
+      "Conscienciosité",
+      5
+    )
+  )
+)
+
+ggplot(
+  df_plot,
+  aes(
+    x = F1,
+    y = F2,
+    label = Variable,
+    shape = Groupe
+  )
+) +
+  geom_hline(
+    yintercept = 0,
+    linetype = "dashed",
+    color = col_gris
+  ) +
+  geom_vline(
+    xintercept = 0,
+    linetype = "dashed",
+    color = col_gris
+  ) +
+  geom_point(
+    size = 3.5
+  ) +
+  ggrepel::geom_text_repel(
+    size = 4.5,
+    max.overlaps = 25
+  ) +
+  xlim(
+    -1,
+    1
+  ) +
+  ylim(
+    -1,
+    1
+  ) +
+  labs(
+    title = "Graphique des loadings — BFI",
+    subtitle = "Chaque point représente une variable dans l'espace défini par F1 et F2",
+    x = "Facteur 1",
+    y = "Facteur 2",
+    shape = NULL
+  ) +
+  theme_afe(
+    base_size = 15
+  ) +
+  theme(
+    axis.text = element_text(
+      size = 12
+    ),
+    legend.text = element_text(
+      size = 12
+    )
+  )
+```
+
+Une variable éloignée de l'origine sur l'axe horizontal est fortement associée au premier facteur; une variable éloignée verticalement est davantage associée au deuxième. Une variable située dans une direction diagonale peut présenter des associations importantes avec les deux dimensions.
+
+Le graphique n'est donc pas seulement décoratif. Il aide à voir les regroupements, les oppositions et les associations multiples qui peuvent être moins évidents dans le tableau.
+
+::: {.callout-note icon=false}
+## 🖥️ Dans AnafacExp
+
+Dans **🔬 Analyse → 📈 Graphique** (@fig-app-graphique-loadings), vous pouvez sélectionner la paire de facteurs à afficher lorsque la solution en comporte plus de deux.
+
+Ne vous limitez pas systématiquement à F1 × F2. Pour une solution à cinq facteurs, examinez également F1 × F3, F2 × F4 ou toute autre paire pertinente. Une variable qui paraît peu informative dans un graphique peut être fortement associée à une dimension qui n'y est simplement pas représentée.
+:::
+
+![Graphique des loadings pour la paire F1 × F2, onglet 🔬 Analyse → 📈 Graphique.](images/fig7_2.png){#fig-app-graphique-loadings}
+
+## Variance représentée par les facteurs
+
+AnafacExp présente également un tableau de variance pour la solution factorielle. Cette information doit être interprétée différemment de celle d'une ACP.
+
+En ACP, on parle naturellement de **variance expliquée par les composantes**, puisque celles-ci sont construites pour représenter la variance totale des variables. En AFE, les facteurs cherchent plutôt à rendre compte de la **variance commune**.
+
+```{r}
+#| label: tbl-variance
+#| echo: false
+#| tbl-cap: "Variance représentée par les facteurs — BFI, rotation oblimin"
+
+va <- as.data.frame(
+  round(
+    res_bfi$Vaccounted,
+    3
+  )
+)
+
+afe_kable(
+  va
+)
+```
+
+Les lignes `SS loadings`, `Proportion Var` et `Cumulative Var` décrivent la contribution des facteurs selon la représentation fournie par le modèle. Elles peuvent aider à comprendre le poids relatif des dimensions, mais ne doivent pas remplacer l'analyse de leur contenu.
+
+Avec une rotation oblique, l'interprétation de la répartition de la variance entre facteurs est également plus délicate parce que les facteurs partagent une partie de leur information. Il faut donc éviter de traiter ces pourcentages comme des portions parfaitement indépendantes que l'on pourrait additionner naïvement.
+
+## Les corrélations entre facteurs
+
+Avec une rotation oblique, la matrice $\boldsymbol{\Phi}$ indique dans quelle mesure les facteurs sont corrélés.
+
+```{r}
+#| label: tbl-phi-bfi
+#| tbl-cap: "Corrélations entre facteurs — BFI"
+#| echo: false
+
+if (
+  !is.null(
+    res_bfi$Phi
+  )
+) {
+
+  afe_kable(
+    round(
+      as.data.frame(
+        res_bfi$Phi
+      ),
+      2
+    )
+  )
+}
+```
+
+Ces corrélations peuvent enrichir l'interprétation. Deux facteurs conceptuellement distincts peuvent être positivement liés, ce qui signifie que les personnes qui obtiennent des valeurs élevées sur l'un tendent également à obtenir des valeurs élevées sur l'autre.
+
+Une corrélation entre facteurs n'est donc pas nécessairement un problème. Elle devient surtout importante lorsqu'elle est tellement forte qu'elle remet en question la distinction substantielle entre les dimensions.
+
+## Les scores factoriels
+
+Une fois une solution interprétée, il est possible d'estimer la position de chaque observation sur les facteurs. On parle alors de **scores factoriels**.
+
+Ces scores ne sont pas les facteurs eux-mêmes, puisque les facteurs sont latents et ne sont pas observés directement. Il s'agit d'estimations obtenues à partir des variables observées et de la solution factorielle.
+
+Ils peuvent être utiles pour représenter les individus, explorer des différences entre groupes ou utiliser les dimensions factorielles dans des analyses ultérieures. Leur utilisation demande cependant de garder à l'esprit qu'ils sont estimés et dépendent de la méthode utilisée.
+
+```{r}
+#| label: tbl-scores
+#| tbl-cap: "Scores factoriels estimés pour le BFI"
+#| echo: false
+
+scores <- psych::factor.scores(
+  bfi_items,
+  res_bfi,
+  method = "regression"
+)$scores
+
+data.frame(
+  Information = c(
+    "Nombre d'observations",
+    "Nombre de scores factoriels"
+  ),
+  Valeur = c(
+    nrow(scores),
+    ncol(scores)
+  )
+) |>
+  afe_kable(
+  )
+```
+
+Dans une démarche pédagogique, les scores sont moins importants que l'interprétation correcte de la solution elle-même. Il faut d'abord savoir ce que représentent les facteurs avant de vouloir attribuer une position à chaque individu sur ces dimensions.
+
+## Une démarche d'interprétation
+
+Une bonne lecture d'une solution ne consiste pas à parcourir les résultats au hasard. Une séquence systématique permet de réduire les erreurs d'interprétation.
+
+Commencez par repérer les variables les plus fortement associées à chaque facteur. Examinez ensuite les signes pour déterminer si le facteur possède un ou deux pôles substantiels. Repérez les variables présentant des associations avec plusieurs facteurs ou aucune association importante, puis vérifiez les communalités pour déterminer dans quelle mesure les variables sont représentées par la solution.
+
+Avec une rotation oblique, examinez également les corrélations entre facteurs. Enfin, tentez de formuler une interprétation substantielle de chaque dimension à partir de **l'ensemble** des variables qui la définissent.
+
+::: {.callout-important}
+## Le facteur doit avoir un sens
+
+Une solution statistiquement propre mais impossible à interpréter substantiellement reste une solution peu convaincante.
+
+Les seuils facilitent la lecture, les communalités indiquent la qualité de représentation et les graphiques montrent la structure. Mais le critère final demeure la possibilité de comprendre **ce que les variables ont en commun** et pourquoi elles forment une dimension cohérente.
+:::
+
+## Parcours dans AnafacExp
+
+Une fois la solution estimée dans **Analyse**, commencez par **Loadings & Communalités**. Ajustez au besoin le **Seuil loadings** dans le sidebar afin de faire ressortir les principales associations sans perdre de vue que les valeurs masquées existent toujours.
+
+Passez ensuite au **Graphique** pour examiner les regroupements dans différentes paires de dimensions. Avec une rotation oblique, consultez **Variance & Corrélations** pour comprendre les relations entre facteurs.
+
+Enfin, ouvrez **Interprétation**. AnafacExp y rassemble les associations positives, négatives et multiples afin de faciliter votre lecture. Comparez ce résumé à votre propre interprétation des tableaux : l'objectif est de vous aider à raisonner, non de remplacer votre jugement.
+
+## Ce qu'il faut retenir
+
+Les loadings constituent le point de départ de l'interprétation, mais ils ne doivent jamais être lus seuls. Leur magnitude, leur signe, les associations secondaires et les communalités décrivent ensemble la contribution d'une variable à la solution.
+
+Un seuil de loading facilite la lecture mais ne constitue pas une frontière statistique. Une association avec plusieurs facteurs peut représenter une ambiguïté, mais aussi une propriété réelle de l'indicateur.
+
+Les communalités permettent de déterminer dans quelle mesure chaque variable est représentée par les facteurs communs. Avec une rotation oblique, les corrélations entre facteurs fournissent également une information substantielle importante.
+
+Surtout, **nommer un facteur est une opération théorique et interprétative**. La qualité d'une solution dépend finalement de notre capacité à expliquer de manière cohérente pourquoi certaines variables se regroupent.
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est problématique | Ce qu'il faut faire à la place |
+|---|---|---|
+| Nommer un facteur à partir de la seule variable au loading le plus élevé | Ignore le contenu commun de l'ensemble des variables qui définissent le facteur | Examiner toutes les variables au-dessus du seuil avant de proposer une étiquette |
+| Traiter le seuil de loading comme une propriété statistique des données | Le seuil est un outil d'affichage ; .29 n'est pas fondamentalement différent de .31 | Ajuster le seuil selon l'objectif de lecture, en gardant en tête que les valeurs masquées existent toujours |
+| Interpréter un loading négatif comme une erreur | Un signe négatif peut simplement indiquer le pôle opposé d'un même continuum | Examiner la configuration relative des signes à l'intérieur du facteur |
+| Retirer automatiquement une variable à association multiple | Un cross-loading peut refléter une propriété réelle de l'indicateur, pas nécessairement un défaut | Examiner le contenu de la variable, sa communalité et son comportement selon le nombre de facteurs |
+| Juger une variable à partir d'un seul graphique à deux facteurs | Une solution à plus de deux facteurs n'est pas entièrement représentée par une seule paire d'axes | Se référer à la matrice complète des loadings |
+
+## Quiz
+
+::: {.callout-note}
+## Question 1 (numérique)
+
+Dans l'exemple du chapitre, quel seuil est utilisé pour masquer les petites valeurs dans la matrice des loadings du BFI ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**.30.** Ce seuil est un outil d'affichage destiné à faire ressortir la structure principale — il ne transforme pas les valeurs masquées en associations inexistantes.
+:::
+
+::: {.callout-note}
+## Question 2 (vrai ou faux)
+
+Vrai ou faux : un facteur dont tous les loadings changeraient de signe représenterait une dimension différente de l'originale.
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**Faux.** L'orientation d'un facteur peut être renversée sans modifier sa signification statistique. Un facteur dont tous les loadings changent de signe représente exactement la même dimension, simplement orientée dans le sens opposé.
+:::
+
+::: {.callout-note}
+## Question 3 (diagnostic de scénario)
+
+Une variable présente un loading de .45 sur le Facteur 2 et de .38 sur le Facteur 4, avec une communalité de .40. Un collègue propose de la retirer immédiatement de l'analyse. Que lui répondez-vous ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+Le retrait ne devrait pas être automatique. Une association avec deux facteurs peut refléter une propriété réelle de la variable plutôt qu'un défaut. Avant de décider, il faudrait examiner le contenu théorique de la variable, sa communalité (ici modérée, à .40), et vérifier si ce comportement demeure stable lorsque le nombre de facteurs ou la rotation change.
+:::
+
+## Exercices
+
+**Exercice 7.1.** Dans AnafacExp, chargez le **BFI — Big Five Inventory**, choisissez cinq facteurs, Principal Axis et oblimin.
+
+Dans **Loadings & Communalités**, utilisez d'abord un seuil de .35. Pour chaque facteur, identifiez les variables qui contribuent le plus clairement à son interprétation et proposez une étiquette substantielle.
+
+Examinez ensuite les signes des loadings. Certains facteurs présentent-ils des variables orientées dans des directions opposées ? Comment cela influence-t-il votre interprétation ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 7.1
+
+La solution devrait faire ressortir plusieurs regroupements correspondant aux grandes dimensions de personnalité représentées dans le BFI.
+
+L'objectif n'est pas de faire correspondre mécaniquement F1 à « Névrosisme », F2 à « Extraversion », etc., car l'ordre et le signe des facteurs peuvent varier selon la solution. Il faut plutôt examiner les variables qui définissent chaque facteur et reconnaître leur contenu commun.
+
+Les loadings négatifs ne constituent pas des erreurs. Ils peuvent simplement indiquer le pôle opposé de la dimension interprétée.
+:::
+
+**Exercice 7.2.** Dans le sidebar, faites varier le **Seuil loadings** entre .20, .30, .35 et .45.
+
+Décrivez ce qui change dans le tableau et dans le sous-onglet **Interprétation**. Pourquoi un seuil très faible peut-il rendre la solution difficile à lire ? Pourquoi un seuil très élevé peut-il au contraire masquer une partie utile de la structure ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 7.2
+
+Lorsque le seuil diminue, davantage de loadings apparaissent. Cette information supplémentaire peut être utile pour examiner les associations secondaires, mais elle peut aussi masquer la structure principale sous un grand nombre de petites valeurs.
+
+Lorsque le seuil augmente, la solution devient visuellement plus simple, mais certaines associations potentiellement informatives disparaissent de l'affichage.
+
+Le meilleur seuil est donc un **outil de lecture adapté à l'objectif du moment**, et non une propriété intrinsèque des données.
+:::
+
+**Exercice 7.3.** Choisissez une variable qui présente une association appréciable avec plusieurs facteurs. Examinez son contenu, ses loadings et sa communalité.
+
+Expliquez au moins deux interprétations possibles de cette situation et indiquez quelles informations supplémentaires vous utiliseriez avant de décider si la variable pose réellement un problème.
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 7.3
+
+Une association multiple peut indiquer qu'une variable mesure réellement plusieurs dimensions. Elle peut aussi signifier que les facteurs retenus sont difficiles à distinguer, que le nombre de facteurs n'est pas optimal ou que l'indicateur est formulé de manière ambiguë.
+
+La décision doit donc prendre en compte le contenu de la variable, l'importance relative des loadings, sa communalité, les corrélations entre facteurs et son comportement lorsque le nombre de facteurs ou la rotation change.
+
+La présence d'un cross-loading est une invitation à examiner la variable, pas une règle automatique de suppression.
+:::
+
+**Exercice 7.4.** Dans **Graphique**, choisissez successivement différentes paires de facteurs. Repérez une variable qui semble proche de l'origine dans une paire d'axes mais qui devient importante dans une autre.
+
+Que montre cet exemple sur les limites d'un graphique bidimensionnel lorsque la solution contient plus de deux facteurs ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 7.4
+
+Un graphique à deux axes ne représente qu'une partie de la solution multidimensionnelle. Une variable peut avoir de faibles loadings sur F1 et F2 tout en étant fortement associée à F4, par exemple.
+
+Il faut donc éviter de conclure qu'une variable est peu importante uniquement parce qu'elle apparaît près de l'origine dans un graphique particulier. La matrice complète des loadings demeure la référence pour interpréter l'ensemble de la solution.
+:::

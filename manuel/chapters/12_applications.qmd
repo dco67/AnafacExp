@@ -1,0 +1,1224 @@
+# Applications complètes {#sec-applications}
+
+```{r}
+#| label: setup
+#| include: false
+
+source("_setup.R")
+
+data(
+  bfi,
+  package = "psych"
+)
+
+vars_bfi <- c(
+  paste0("N", 1:5),
+  paste0("E", 1:5),
+  paste0("O", 1:5),
+  paste0("A", 1:5),
+  paste0("C", 1:5)
+)
+
+bfi_df <- bfi[, vars_bfi]
+
+bfi_df <- bfi_df[
+  complete.cases(bfi_df),
+]
+```
+
+::: {.callout-tip}
+## Objectifs d'apprentissage
+
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- Enchaîner l'ensemble des décisions d'une AFE — adéquation, nombre de facteurs, extraction, rotation, interprétation, fiabilité, incertitude — sur un cas complet
+- Reconnaître qu'une structure théorique connue doit néanmoins être véritablement explorée, pas simplement confirmée par habitude
+- Distinguer une structure ambiguë provenant réellement des données d'une erreur d'analyse
+- Rédiger un compte rendu d'AFE qui explique les décisions plutôt que de reproduire des sorties logicielles
+- Utiliser une liste de vérification pour juger si une analyse est réellement terminée
+:::
+
+::: {.callout-important}
+## Idée centrale
+
+Une bonne AFE n'est pas celle qui produit le tableau de loadings le plus propre ; c'est celle qui offre la représentation la plus défendable de la structure commune, compte tenu des données, des diagnostics, des solutions alternatives, de la stabilité des résultats et surtout du sens substantiel des facteurs. Les trois études de cas de ce chapitre illustrent cette idée sous trois angles : une structure connue (BFI) exige quand même une exploration authentique ; une structure classique (Holzinger et Swineford) peut s'examiner sous plusieurs angles également défendables ; une structure réellement complexe (cross-loadings simulés) doit être révélée par l'AFE, pas artificiellement simplifiée.
+:::
+
+::: {.callout-warning}
+## Pièges classiques
+
+- Traiter une structure théorique connue comme une réponse acquise d'avance plutôt que comme une hypothèse à explorer véritablement
+- Choisir la solution qui produit le tableau de loadings le plus propre visuellement, plutôt que la plus défendable
+- Considérer une structure complexe (cross-loadings) comme une preuve d'erreur d'analyse plutôt qu'une caractéristique réelle des données
+- Rapporter une AFE comme une succession de sorties logicielles plutôt que comme un raisonnement justifié
+- Confondre le rapport généré par AnafacExp avec un texte scientifique achevé
+:::
+
+## Mettre toute la démarche en pratique
+
+Les chapitres précédents ont étudié séparément les principales décisions d'une analyse factorielle exploratoire : adéquation des données, nombre de facteurs, extraction, rotation, interprétation, fiabilité et incertitude des loadings.
+
+Dans une véritable analyse, ces décisions ne sont toutefois pas indépendantes. Le choix du nombre de facteurs influence les loadings; la rotation influence leur interprétation; une variable ambiguë peut modifier la définition d'un facteur; et un résultat statistiquement plausible peut finalement être rejeté parce qu'il ne produit aucune interprétation substantielle convaincante.
+
+Ce chapitre rassemble donc toute la démarche à travers trois études de cas :
+
+1. le **Big Five Inventory**, qui permet de travailler avec une structure psychologique relativement bien connue;
+2. les données de **Holzinger et Swineford**, qui montrent qu'une structure théorique classique n'est pas nécessairement retrouvée sans ambiguïté par une démarche exploratoire;
+3. des **données simulées avec cross-loadings**, où nous connaissons la structure qui a produit les observations et pouvons donc comprendre directement les difficultés rencontrées.
+
+L'objectif n'est pas de refaire mécaniquement tous les calculs des chapitres précédents. Il est d'apprendre à **enchaîner les décisions** et à construire une conclusion défendable.
+
+::: {.callout-note icon=false}
+## 🖥️ Travaillez en parallèle dans AnafacExp
+
+Les deux premiers jeux de données sont accessibles directement dans **Sources de données** d'AnafacExp.
+
+Pour chaque étude de cas, lisez d'abord la question posée, puis essayez de reproduire le raisonnement dans l'application avant de lire la conclusion.
+
+Le but n'est pas d'obtenir exactement les mêmes nombres à tout prix. Il est de comprendre pourquoi une solution est retenue plutôt qu'une autre.
+:::
+
+## Études de cas
+
+### Cas 1 — Big Five Inventory
+
+#### La question
+
+Le Big Five Inventory comporte des items destinés à représenter cinq grandes dimensions de personnalité : névrosisme, extraversion, ouverture, agréabilité et conscienciosité.
+
+Puisque cette structure est déjà bien connue, il serait tentant de lancer immédiatement une analyse à cinq facteurs. Ce serait toutefois contourner une partie essentielle de l'AFE.
+
+Nous allons plutôt poser la question comme si nous devions réellement explorer les données :
+
+> **Quelle structure factorielle est soutenue par les données, et cette structure peut-elle recevoir une interprétation psychologique cohérente ?**
+
+#### Examiner d'abord les données
+
+Avant de chercher des facteurs, il faut vérifier que les variables présentent suffisamment de relations pour qu'une analyse factorielle soit pertinente.
+
+```{r}
+#| label: tbl-bfi-adequation
+#| tbl-cap: "Adéquation des données — BFI"
+#| echo: false
+
+R_bfi <- cor(
+  bfi_df,
+  use = "complete.obs"
+)
+
+kmo_bfi <- psych::KMO(
+  R_bfi
+)
+
+bar_bfi <- psych::cortest.bartlett(
+  R_bfi,
+  n = nrow(
+    bfi_df
+  )
+)
+
+data.frame(
+  Indicateur = c(
+    "Nombre d'observations",
+    "Nombre de variables",
+    "KMO global",
+    "Test de Bartlett",
+    "Déterminant"
+  ),
+  Résultat = c(
+    nrow(
+      bfi_df
+    ),
+    ncol(
+      bfi_df
+    ),
+    round(
+      kmo_bfi$MSA,
+      3
+    ),
+    if (
+      bar_bfi$p.value < .001
+    ) {
+      "p < .001"
+    } else {
+      paste0(
+        "p = ",
+        round(
+          bar_bfi$p.value,
+          3
+        )
+      )
+    },
+    format(
+      det(
+        R_bfi
+      ),
+      scientific = TRUE,
+      digits = 3
+    )
+  ),
+  check.names = FALSE
+) |>
+  afe_kable(
+  )
+```
+
+Le KMO indique dans quelle mesure les corrélations observées possèdent une structure commune suffisamment nette pour envisager une factorisation. Le test de Bartlett vérifie que la matrice de corrélation n'est pas simplement assimilable à une matrice identité.
+
+Ces résultats doivent être lus ensemble et complétés par l'examen des variables individuelles et de la matrice de corrélation. Aucun indice ne transforme à lui seul les données en « bonnes données factorielles ».
+
+::: {.callout-note icon=false}
+#### 🖥️ Dans AnafacExp
+
+Chargez **BFI — Big Five Inventory**, puis commencez par **Adéquation**.
+
+Examinez le KMO global, les KMO par variable, Bartlett et la matrice de corrélation avant de passer à **Nombre de facteurs**.
+:::
+
+#### Combien de facteurs ?
+
+Nous savons que le modèle théorique des Big Five comporte cinq dimensions, mais l'objectif d'une AFE n'est pas de forcer les données à reproduire cette attente.
+
+Il faut donc comparer plusieurs informations : analyse parallèle, MAP, EGA, scree plot et comportement des solutions voisines.
+
+```{r}
+#| label: tbl-bfi-nfacteurs
+#| tbl-cap: "Critères numériques pour le nombre de facteurs — BFI"
+#| echo: false
+#| cache: true
+
+invisible(
+  capture.output(
+    pa_bfi <- psych::fa.parallel(
+      bfi_df,
+      n.iter = 100,
+      plot = FALSE,
+      fm = "pa",
+      fa = "fa"
+    )
+  )
+)
+
+vss_bfi <- psych::vss(
+  bfi_df,
+  n = min(
+    ncol(bfi_df) - 2,
+    8
+  ),
+  rotate = "none",
+  fm = "minres",
+  plot = FALSE
+)
+
+data.frame(
+  Méthode = c(
+    "Analyse parallèle",
+    "MAP"
+  ),
+  `Nombre suggéré` = c(
+    pa_bfi$nfact,
+    which.min(
+      vss_bfi$map
+    )
+  ),
+  check.names = FALSE
+) |>
+  afe_kable(
+  )
+```
+
+Il est tout à fait possible que les critères ne donnent pas exactement la même réponse. Cette divergence ne constitue pas une erreur à résoudre par une règle de majorité.
+
+Elle signifie qu'il faut **examiner les solutions candidates**.
+
+::: {.callout-important}
+#### Le nombre de facteurs n'est pas élu
+
+Si trois méthodes proposent trois nombres différents, on ne retient pas automatiquement celui qui reçoit le plus de « votes ».
+
+Les critères servent à définir une zone plausible. Le choix final doit également tenir compte de la structure des loadings, des facteurs suffisamment définis et surtout de l'interprétabilité substantielle.
+:::
+
+#### Examiner la solution à cinq facteurs
+
+Pour cette illustration, retenons une solution à cinq facteurs avec Principal Axis et rotation oblimin.
+
+```{r}
+#| label: bfi-extraction
+#| echo: false
+
+res_bfi <- psych::fa(
+  bfi_df,
+  nfactors = 5,
+  fm = "pa",
+  rotate = "oblimin",
+  missing = TRUE
+)
+```
+
+```{r}
+#| label: tbl-bfi-loadings
+#| echo: false
+#| tbl-cap: "Loadings — BFI, solution à cinq facteurs avec Principal Axis et oblimin"
+
+lam_bfi <- round(
+  as.data.frame(
+    unclass(
+      res_bfi$loadings
+    )
+  ),
+  3
+)
+
+lam_bfi_disp <- lam_bfi
+
+lam_bfi_disp[
+  abs(
+    lam_bfi_disp
+  ) < 0.35
+] <- NA
+
+afe_kable(
+  lam_bfi_disp,
+  na.string = "·"
+)
+```
+
+Le seuil de .35 est utilisé ici uniquement pour **faciliter la lecture**. Les valeurs plus faibles n'ont pas disparu de l'analyse et ne sont pas statistiquement nulles.
+
+Le travail essentiel consiste maintenant à chercher des regroupements cohérents. Certaines dimensions devraient être relativement faciles à reconnaître, alors que quelques items peuvent présenter une association plus faible ou plus ambiguë.
+
+#### Nommer les facteurs
+
+Un facteur ne reçoit pas son nom parce qu'un logiciel reconnaît automatiquement le construit. Son nom doit être proposé à partir du **contenu des variables qui le définissent**.
+
+Pour le BFI, la connaissance préalable des cinq dimensions facilite évidemment cette opération. Mais cette connaissance peut également créer un biais : nous pouvons être tentés de voir exactement les cinq dimensions attendues même lorsque certains détails de la solution sont moins nets.
+
+Il faut donc revenir aux items eux-mêmes et se demander si leur regroupement justifie réellement l'étiquette proposée.
+
+::: {.callout-tip}
+#### L'interprétabilité reste le critère ultime
+
+Une solution statistiquement élégante qui produit des facteurs impossibles à définir substantiellement n'est pas une bonne solution simplement parce qu'un critère numérique la recommande.
+
+Inversement, l'interprétabilité ne signifie pas que l'on peut ignorer les résultats statistiques pour obtenir la structure que l'on souhaitait trouver.
+
+La décision repose sur la **convergence entre les deux**.
+:::
+
+#### Les facteurs sont-ils corrélés ?
+
+Avec une rotation oblique, AnafacExp fournit la matrice $\boldsymbol{\Phi}$.
+
+```{r}
+#| label: tbl-bfi-phi
+#| tbl-cap: "Corrélations entre facteurs — BFI"
+#| echo: false
+
+phi_bfi <- round(
+  res_bfi$Phi,
+  3
+)
+
+rownames(
+  phi_bfi
+) <- paste0(
+  "F",
+  seq_len(
+    nrow(
+      phi_bfi
+    )
+  )
+)
+
+colnames(
+  phi_bfi
+) <- paste0(
+  "F",
+  seq_len(
+    ncol(
+      phi_bfi
+    )
+  )
+)
+
+afe_kable(
+  phi_bfi
+)
+```
+
+Des corrélations non nulles entre facteurs sont parfaitement compatibles avec une rotation oblique. Leur présence ne signifie toutefois pas qu'une rotation orthogonale aurait été « fausse » au sens absolu.
+
+La question est plutôt de savoir si l'hypothèse de facteurs indépendants est substantiellement défendable. Pour des dimensions psychologiques, autoriser les facteurs à corréler constitue souvent un choix raisonnable.
+
+#### Fiabilité des groupes d'items
+
+Une fois la structure interprétée, nous pouvons examiner la cohérence interne des groupes d'items associés aux facteurs.
+
+```{r}
+#| label: tbl-bfi-fiabilite
+#| echo: false
+#| tbl-cap: "Alpha et oméga par groupe factoriel — BFI"
+
+lam_raw <- as.data.frame(
+  unclass(
+    res_bfi$loadings
+  )
+)
+
+df_fid <- do.call(
+  rbind,
+  lapply(
+    seq_len(
+      ncol(
+        lam_raw
+      )
+    ),
+    function(j) {
+
+      items <- rownames(
+        lam_raw
+      )[
+        abs(
+          lam_raw[, j]
+        ) >= 0.35
+      ]
+
+      if (
+        length(items) < 2
+      ) {
+        return(
+          NULL
+        )
+      }
+
+      df_j <- bfi_df[
+        ,
+        items,
+        drop = FALSE
+      ]
+
+      alp <- tryCatch(
+        psych::alpha(
+          df_j,
+          check.keys = TRUE
+        )$total$raw_alpha,
+        error = function(e) {
+          NA_real_
+        }
+      )
+
+      omg <- tryCatch(
+        suppressWarnings(
+          psych::omega(
+            df_j,
+            nfactors = 1,
+            plot = FALSE
+          )$omega.tot
+        ),
+        error = function(e) {
+          NA_real_
+        }
+      )
+
+      data.frame(
+        Facteur = paste0(
+          "F",
+          j
+        ),
+        Items = length(
+          items
+        ),
+        Alpha = round(
+          alp,
+          3
+        ),
+        Oméga = round(
+          omg,
+          3
+        ),
+        check.names = FALSE
+      )
+    }
+  )
+)
+
+afe_kable(
+  df_fid
+)
+```
+
+Ces coefficients complètent l'analyse. Ils ne démontrent ni l'unidimensionnalité des groupes ni leur validité.
+
+Surtout, il faut regarder **quels items ont été utilisés** pour les calculer. Comme dans AnafacExp, le groupe dépend ici du seuil de loading retenu.
+
+![Graphique des loadings (F2 × F3) pour la solution BFI retenue dans AnafacExp.](images/fig12_1.png){#fig-app-cas1}
+
+#### Conclusion de l'étude BFI
+
+L'analyse fait apparaître une organisation largement compatible avec plusieurs dimensions classiques du Big Five, mais la solution réelle est plus intéressante qu'une simple affirmation selon laquelle « cinq facteurs ont été retrouvés ».
+
+Certains regroupements sont plus nets que d'autres, les critères de dimensionalité doivent être comparés et les facteurs doivent être interprétés à partir des items effectivement associés à chacun d'eux.
+
+C'est précisément ce que l'AFE doit permettre : non pas confirmer mécaniquement une théorie déjà connue, mais examiner **comment cette structure apparaît dans les données analysées**.
+
+### Cas 2 — Holzinger et Swineford
+
+#### Une structure classique, mais une vraie question exploratoire
+
+Les données de Holzinger et Swineford comprennent neuf tests cognitifs administrés à des élèves. Elles sont fréquemment utilisées pour illustrer une structure à trois dimensions associées à des aptitudes visuelles, verbales et de vitesse.
+
+Cette structure est bien connue dans la littérature pédagogique sur l'analyse factorielle. Mais, encore une fois, nous allons essayer de ne pas la traiter comme une réponse donnée d'avance.
+
+La question est :
+
+> **Si nous explorons réellement ces neuf variables, quelle structure paraît la plus défendable ?**
+
+```{r}
+#| label: hs-data
+#| echo: false
+
+data(
+  HolzingerSwineford1939,
+  package = "lavaan"
+)
+
+hs_df <- HolzingerSwineford1939[
+  ,
+  paste0(
+    "x",
+    1:9
+  )
+]
+
+R_hs <- cor(
+  hs_df,
+  use = "complete.obs"
+)
+```
+
+#### Commencer par la matrice de corrélation
+
+```{r}
+#| label: fig-hs-corrplot
+#| echo: false
+#| fig-cap: "Matrice de corrélation — Holzinger et Swineford"
+#| fig-height: 6
+
+corrplot::corrplot(
+  R_hs,
+  method = "color",
+  type = "upper",
+  order = "original",
+  tl.cex = 1.1,
+  tl.col = "black",
+  addCoef.col = "black",
+  number.cex = 0.9,
+  diag = FALSE
+)
+```
+
+La matrice permet de chercher des regroupements avant même d'estimer les facteurs. Certains ensembles de variables présentent des relations plus fortes, mais la structure n'est pas nécessairement constituée de trois blocs parfaitement séparés.
+
+Cette inspection est utile parce qu'elle empêche de traiter l'AFE comme une boîte noire qui transformerait automatiquement une matrice de données en facteurs.
+
+#### Adéquation
+
+```{r}
+#| label: tbl-hs-adequation
+#| tbl-cap: "Adéquation — Holzinger et Swineford"
+#| echo: false
+
+kmo_hs <- psych::KMO(
+  R_hs
+)
+
+bar_hs <- psych::cortest.bartlett(
+  R_hs,
+  n = nrow(
+    hs_df
+  )
+)
+
+data.frame(
+  Indicateur = c(
+    "N",
+    "Nombre de variables",
+    "KMO global",
+    "Bartlett"
+  ),
+  Résultat = c(
+    nrow(
+      hs_df
+    ),
+    ncol(
+      hs_df
+    ),
+    round(
+      kmo_hs$MSA,
+      3
+    ),
+    if (
+      bar_hs$p.value < .001
+    ) {
+      "p < .001"
+    } else {
+      paste0(
+        "p = ",
+        round(
+          bar_hs$p.value,
+          3
+        )
+      )
+    }
+  ),
+  check.names = FALSE
+) |>
+  afe_kable(
+  )
+```
+
+Ces résultats permettent de poursuivre l'analyse, mais ils ne nous disent toujours pas combien de facteurs retenir.
+
+#### Comparer les solutions
+
+Dans AnafacExp, c'est ici qu'il faut passer à **Nombre de facteurs** et comparer les méthodes.
+
+L'intérêt pédagogique de ce jeu de données est justement que connaître la structure classique à trois facteurs ne nous dispense pas d'examiner les résultats empiriques. Selon la méthode et les décisions analytiques, les critères peuvent ne pas être parfaitement unanimes.
+
+Nous examinerons donc explicitement une solution à trois facteurs parce qu'elle possède un intérêt substantiel et théorique, mais sans prétendre que les critères numériques l'imposent nécessairement de façon incontestable.
+
+#### Pourquoi utiliser ML ici ?
+
+Nous pouvons profiter de cet exemple pour utiliser l'extraction par maximum de vraisemblance.
+
+```{r}
+#| label: hs-analyse
+#| echo: false
+#| cache: true
+
+res_hs <- psych::fa(
+  hs_df,
+  nfactors = 3,
+  fm = "ml",
+  rotate = "oblimin",
+  missing = TRUE
+)
+```
+
+Le choix de ML permet notamment d'obtenir les indices d'ajustement disponibles dans AnafacExp pour cette méthode.
+
+Il ne faut toutefois pas choisir ML **uniquement** parce que l'on souhaite obtenir davantage d'indices. Ses hypothèses et les caractéristiques des données doivent aussi être considérées.
+
+::: {.callout-note icon=false}
+#### 🖥️ Dans AnafacExp
+
+Sélectionnez **Maximum Likelihood (ML)** dans **Méthode d'extraction**.
+
+Le sous-onglet **📐 Indices d'ajustement** devient alors disponible.
+
+Ces indices ne sont disponibles que pour ML dans AnafacExp. Ils ne doivent donc pas être cherchés lorsque vous utilisez Principal Axis ou MINRES.
+:::
+
+#### Les loadings
+
+```{r}
+#| label: tbl-hs-loadings
+#| echo: false
+#| tbl-cap: "Loadings — Holzinger et Swineford, trois facteurs, ML et oblimin"
+
+lam_hs <- round(
+  as.data.frame(
+    unclass(
+      res_hs$loadings
+    )
+  ),
+  3
+)
+
+lam_hs_disp <- lam_hs
+
+lam_hs_disp[
+  abs(
+    lam_hs_disp
+  ) < 0.30
+] <- NA
+
+afe_kable(
+  lam_hs_disp,
+  na.string = "·"
+)
+```
+
+Le tableau permet de rechercher trois groupes principaux, mais il faut résister à la tentation de lire uniquement les valeurs les plus fortes. Les associations secondaires, les communalités et la cohérence du contenu des tests contribuent également à l'interprétation.
+
+Une structure exploratoire peut ressembler à la structure théorique sans lui correspondre parfaitement. Cette différence est particulièrement instructive ici puisque ces mêmes données sont souvent utilisées ensuite pour enseigner l'AFC.
+
+#### Les indices d'ajustement ML
+
+```{r}
+#| label: tbl-hs-indices
+#| echo: false
+#| tbl-cap: "Indices d'ajustement ML — solution à trois facteurs"
+
+data.frame(
+  Indice = c(
+    "RMSEA",
+    "IC 90 % du RMSEA",
+    "CFI",
+    "TLI",
+    "BIC"
+  ),
+  Valeur = c(
+    round(
+      res_hs$RMSEA[1],
+      3
+    ),
+    paste0(
+      "[",
+      round(
+        res_hs$RMSEA[2],
+        3
+      ),
+      ", ",
+      round(
+        res_hs$RMSEA[3],
+        3
+      ),
+      "]"
+    ),
+    round(
+      res_hs$CFI,
+      3
+    ),
+    round(
+      res_hs$TLI,
+      3
+    ),
+    round(
+      res_hs$BIC,
+      1
+    )
+  ),
+  check.names = FALSE
+) |>
+  afe_kable()
+```
+
+Nous avons volontairement supprimé ici les colonnes qui transformeraient chaque indice en coche verte ou en avertissement.
+
+Des repères conventionnels existent, mais le rôle des indices est d'aider à comparer et à comprendre une solution. Un modèle ne devient pas substantiellement convaincant simplement parce qu'un indice franchit une valeur particulière.
+
+#### Revenir aux résidus
+
+L'un des avantages de l'exemple est de montrer qu'un indice global ne raconte pas toute l'histoire.
+
+Dans AnafacExp, ouvrez **🔲 Résidus** et examinez les relations que la solution reproduit moins bien. Un modèle peut présenter un ajustement global raisonnable tout en laissant quelques corrélations particulières mal représentées.
+
+Cette lecture locale permet souvent de comprendre **où** la structure à trois facteurs rencontre ses limites.
+
+#### Une passerelle naturelle vers l'AFC
+
+Les données de Holzinger et Swineford illustrent parfaitement la distinction du chapitre précédent.
+
+L'AFE demande si une organisation à trois dimensions apparaît de manière plausible dans les données. L'AFC permet ensuite de spécifier explicitement quels tests doivent mesurer quelles dimensions et d'évaluer cette structure comme modèle de mesure.
+
+::: {.callout-tip icon=false}
+#### 📘 Pour poursuivre avec l'AFC
+
+Si vous souhaitez poursuivre cet exemple dans un cadre confirmatoire, le document consacré à **lavaan** présente précisément l'analyse factorielle confirmatoire :
+
+**[Analyse factorielle confirmatoire avec lavaan](https://dcstats.org/CIQSSlavaan/CIQSS_Lavaan2.html)**
+
+AnafacExp vous conduit jusqu'à la construction et à l'interprétation de la solution exploratoire; l'AFC constitue l'étape suivante.
+:::
+
+![Graphique des loadings (F1 × F3) pour la solution Holzinger et Swineford dans AnafacExp.](images/fig12_2.png){#fig-app-cas2}
+
+#### Conclusion de l'étude Holzinger et Swineford
+
+Une solution à trois facteurs possède ici une justification substantielle forte et produit une organisation interprétable des neuf tests. Cela ne signifie pas que chaque détail de la solution est parfait ni que les données « prouvent » l'existence de trois facteurs.
+
+L'intérêt de l'analyse est justement de mettre en relation plusieurs niveaux d'information : théorie préalable, critères de dimensionalité, loadings, relations entre facteurs, indices d'ajustement ML et résidus.
+
+La conclusion raisonnable n'est donc pas « trois facteurs confirmés », mais plutôt :
+
+> **Une représentation à trois facteurs constitue une solution substantiellement plausible et utile à examiner plus formellement dans une démarche confirmatoire.**
+
+### Cas 3 — Quand la structure n'est pas simple
+
+#### Pourquoi terminer avec des données simulées ?
+
+Les données réelles présentent une difficulté fondamentale : nous ne connaissons jamais exactement la structure qui les a produites.
+
+La simulation inverse cette situation. Nous pouvons construire une population comportant volontairement trois facteurs et introduire des associations secondaires importantes entre les variables et plusieurs facteurs.
+
+Nous savons alors que les ambiguïtés observées ne sont pas nécessairement des « erreurs » de l'analyse : elles font partie de la structure qui a généré les données.
+
+::: {.callout-note icon=false}
+#### 🖥️ Dans AnafacExp
+
+Choisissez **Données simulées**, puis utilisez le préréglage consacré aux **cross-loadings**.
+
+L'intérêt de cette source est pédagogique : vous pouvez modifier directement la force des loadings principaux, des cross-loadings et la taille d'échantillon, puis observer comment la solution estimée réagit.
+:::
+
+#### Construire une structure ambiguë
+
+```{r}
+#| label: sim-crossload
+#| echo: false
+#| cache: true
+
+sim_factoriel <- function(
+  n = 400,
+  nf = 3,
+  ni = 6,
+  fc = 0.65,
+  cl = 0.30,
+  seed = 2024
+) {
+
+  set.seed(
+    seed
+  )
+
+  p <- nf * ni
+
+  Lambda <- matrix(
+    cl,
+    nrow = p,
+    ncol = nf
+  )
+
+  for (
+    j in seq_len(nf)
+  ) {
+
+    ind <- (
+      (j - 1) * ni + 1
+    ):(
+      j * ni
+    )
+
+    Lambda[
+      ind,
+      j
+    ] <- fc
+  }
+
+  communalites <- rowSums(
+    Lambda^2
+  )
+
+  err_sd <- sqrt(
+    pmax(
+      1 - communalites,
+      0.05
+    )
+  )
+
+  F_mat <- matrix(
+    rnorm(
+      n * nf
+    ),
+    nrow = n,
+    ncol = nf
+  )
+
+  E <- matrix(
+    rnorm(
+      n * p
+    ),
+    nrow = n,
+    ncol = p
+  )
+
+  E <- sweep(
+    E,
+    2,
+    err_sd,
+    "*"
+  )
+
+  X <- F_mat %*%
+    t(
+      Lambda
+    ) +
+    E
+
+  X <- scale(
+    X
+  )
+
+  X <- as.data.frame(
+    X
+  )
+
+  names(
+    X
+  ) <- paste0(
+    "X",
+    seq_len(p)
+  )
+
+  X
+}
+
+df_cl <- sim_factoriel()
+```
+
+Nous savons ici que chaque variable possède un loading principal relativement important, mais également des associations secondaires non négligeables.
+
+Une structure parfaitement simple ne devrait donc **pas** être retrouvée.
+
+#### Estimer l'AFE
+
+```{r}
+#| label: tbl-sim-afe
+#| tbl-cap: "Loadings estimés — structure simulée avec associations secondaires"
+#| echo: false
+
+res_cl <- psych::fa(
+  df_cl,
+  nfactors = 3,
+  fm = "pa",
+  rotate = "oblimin",
+  missing = TRUE
+)
+
+lam_cl <- as.data.frame(
+  unclass(
+    res_cl$loadings
+  )
+)
+
+lam_cl_disp <- round(
+  lam_cl,
+  3
+)
+
+lam_cl_disp[
+  abs(
+    lam_cl_disp
+  ) < 0.25
+] <- NA
+
+afe_kable(
+  lam_cl_disp,
+  na.string = "·"
+)
+```
+
+Le tableau devrait montrer une structure plus difficile à résumer par la formule « un item = un facteur ».
+
+C'est exactement le résultat attendu.
+
+![Loadings et communalités obtenus dans AnafacExp avec le préréglage « Structure moins nette ». La simulation étant aléatoire, votre propre exécution produira des valeurs différentes de celles présentées ici — c'est attendu, et c'est une bonne occasion de vérifier si les mêmes items se comportent de façon particulière d'une simulation à l'autre.](images/fig12_3.png){#fig-app-cas3}
+
+#### Une cross-loading n'est pas nécessairement une erreur
+
+Une variable peut réellement être associée à plusieurs dimensions. Dans un questionnaire, un item peut mobiliser simultanément plusieurs aspects psychologiques; dans des données cognitives, une tâche peut solliciter plusieurs aptitudes.
+
+Une cross-loading doit donc être **comprise avant d'être éliminée**.
+
+La première question est substantielle :
+
+> Pourquoi cette variable pourrait-elle être liée à ces deux dimensions ?
+
+Si aucune interprétation raisonnable n'est possible, l'item peut effectivement poser problème. Mais si son contenu explique naturellement les deux associations, la structure complexe peut refléter la réalité du construit plutôt qu'une défaillance de l'analyse.
+
+#### Augmenter le seuil ne règle pas le problème
+
+Supposons qu'un item possède les loadings suivants :
+
+$$
+(.61,\ .34,\ .05).
+$$
+
+Avec un seuil d'affichage de .30, les deux premières associations apparaissent. Avec un seuil de .40, seule la première demeure visible.
+
+Mais les données n'ont pas changé :
+
+$$
+.34 \neq 0.
+$$
+
+Nous avons seulement choisi de ne plus afficher cette association.
+
+::: {.callout-warning}
+#### Masquer n'est pas résoudre
+
+Augmenter le seuil de loading peut rendre un tableau plus propre.
+
+Cela ne supprime aucune association de la solution estimée.
+
+Le **Seuil loadings** d'AnafacExp est avant tout un outil de lecture. Il ne doit pas être utilisé pour fabriquer artificiellement une structure simple.
+:::
+
+#### Changer la rotation ?
+
+Une rotation différente peut modifier la façon dont la structure apparaît, mais elle ne doit pas être choisie simplement parce qu'elle produit le tableau le plus esthétique.
+
+Si les facteurs peuvent raisonnablement corréler, une rotation oblique permet de représenter cette relation. Imposer une rotation orthogonale uniquement pour réduire visuellement certaines associations secondaires revient à modifier l'hypothèse sur les facteurs afin d'obtenir une solution plus commode.
+
+La rotation doit être justifiée par la conception du problème et par le comportement des solutions, non par le désir d'éliminer les résultats gênants.
+
+#### Faut-il supprimer l'item ?
+
+Parfois, oui. Mais pas automatiquement.
+
+Avant de supprimer une variable présentant une cross-loading, il faut considérer son contenu, la force de ses associations, sa communalité, sa contribution à la définition des facteurs et ce que sa suppression ferait perdre au construit mesuré.
+
+Dans le développement d'une échelle, un item conceptuellement important ne devrait pas disparaître uniquement parce qu'il empêche d'obtenir un tableau parfaitement simple.
+
+Inversement, conserver à tout prix un item ambigu simplement parce qu'il faisait partie du questionnaire original n'est pas davantage justifié.
+
+La décision est à la fois **statistique et substantielle**.
+
+#### Le bootstrap comme diagnostic supplémentaire
+
+Cet exemple constitue également une bonne occasion de revenir au chapitre sur le bootstrap.
+
+Une structure comportant plusieurs associations secondaires importantes peut être plus sensible aux fluctuations d'échantillonnage. Certains loadings peuvent changer davantage d'une réplication à l'autre, et leur intervalle peut être plus large.
+
+Dans AnafacExp, passez à **Bootstrap** après avoir estimé cette solution et comparez les intervalles avec ceux obtenus pour une simulation présentant des loadings principaux forts et très peu de cross-loadings.
+
+Vous verrez ainsi directement le lien entre **clarté de la structure** et **incertitude des estimations**.
+
+### Ce que les trois études de cas nous apprennent
+
+Les trois exemples ont volontairement des fonctions différentes.
+
+Le BFI montre une situation où une structure théorique connue fournit un cadre d'interprétation, mais où l'AFE doit tout de même être conduite comme une véritable exploration.
+
+Holzinger et Swineford montrent qu'une solution théoriquement classique peut être examinée sous plusieurs angles et qu'une structure exploratoire plausible constitue une hypothèse naturelle pour une future AFC.
+
+Les données simulées montrent enfin qu'une structure complexe n'est pas nécessairement le résultat d'une mauvaise analyse. Lorsque les variables sont réellement liées à plusieurs dimensions, l'AFE doit révéler cette complexité plutôt que la faire disparaître.
+
+::: {.callout-important}
+#### Le fil conducteur
+
+Une bonne AFE n'est pas celle qui produit le tableau de loadings le plus propre.
+
+C'est celle qui fournit la représentation la plus défendable de la structure commune des variables, compte tenu :
+
+- des données;
+- des diagnostics statistiques;
+- des solutions alternatives;
+- de la stabilité des résultats;
+- et surtout du sens substantiel des facteurs.
+:::
+
+### Rédiger les résultats d'une AFE
+
+Une analyse factorielle ne devrait pas être rapportée sous la forme d'une succession de sorties logicielles.
+
+Le lecteur doit pouvoir reconstruire le raisonnement qui conduit de l'ensemble initial de variables à la solution retenue.
+
+Un rapport devrait donc préciser au minimum la nature des données et l'effectif analysé, les diagnostics d'adéquation pertinents, la manière dont le nombre de facteurs a été choisi, la méthode d'extraction, la rotation, les principaux loadings et les difficultés d'interprétation importantes.
+
+Lorsque la rotation est oblique, les corrélations entre facteurs méritent également d'être rapportées. Si la fiabilité ou le bootstrap ont joué un rôle dans l'évaluation de la solution, leurs résultats essentiels doivent être intégrés à l'argument plutôt que placés sans commentaire dans un tableau supplémentaire.
+
+#### Exemple de rédaction
+
+Une formulation pourrait prendre la forme suivante :
+
+> Une analyse factorielle exploratoire a été réalisée afin d'examiner la structure commune des items. L'adéquation des données a d'abord été évaluée à partir de la matrice de corrélation, du KMO et du test de Bartlett. Le nombre de facteurs a été déterminé en combinant l'analyse parallèle, le critère MAP, l'examen du scree plot et l'interprétabilité des solutions candidates. La solution retenue a été estimée par Principal Axis avec rotation oblimin afin de permettre aux facteurs de corréler. Les loadings, communalités, associations multiples et corrélations entre facteurs ont ensuite été examinés pour interpréter la structure.
+
+Ce paragraphe décrit **la démarche**. Il doit naturellement être suivi des résultats propres à l'étude : nombre de facteurs retenu, variables qui les définissent, principales ambiguïtés et interprétation substantielle.
+
+::: {.callout-tip}
+#### Le rapport doit raconter la décision
+
+Il n'est pas nécessaire de reproduire toutes les sorties d'AnafacExp.
+
+Le rapport doit permettre au lecteur de comprendre :
+
+**ce que vous avez examiné, ce que vous avez décidé, pourquoi vous l'avez décidé et ce que la solution signifie.**
+:::
+
+### Le rapport généré par AnafacExp
+
+AnafacExp peut générer un rapport de l'analyse courante. Cette fonction est particulièrement utile pour conserver une trace structurée des paramètres et des principaux résultats.
+
+Le rapport ne doit toutefois pas être considéré comme un texte scientifique terminé. Il fournit une base documentée à partir de laquelle l'analyste doit encore sélectionner les résultats pertinents, expliquer les décisions et adapter l'interprétation à la question étudiée.
+
+::: {.callout-note icon=false}
+#### 🖥️ Rapport et reproduction de l'analyse
+
+L'onglet **📄 Rapport** (@fig-app-rapport) regroupe deux fonctions particulièrement utiles à la fin d'une analyse, sous forme de deux sous-onglets.
+
+**Rapport de l'analyse** conserve les principaux résultats dans un document structuré.
+
+**Reproduire l'analyse** permet de retrouver les commandes nécessaires pour reproduire l'analyse dans R avec `psych`, R avec `EFAtools`, Stata ou SPSS.
+
+Ces deux sous-onglets ont des fonctions différentes mais complémentaires : l'un aide à **documenter** l'analyse; l'autre à la **reproduire dans un environnement statistique**.
+:::
+
+![Onglet 📄 Rapport → Rapport de l'analyse dans AnafacExp.](images/fig12_4.png){#fig-app-rapport}
+
+### Une liste de vérification finale
+
+Avant de considérer une AFE terminée, quelques questions permettent de vérifier que l'analyse forme un raisonnement cohérent.
+
+- Les variables possèdent-elles une structure de corrélations justifiant l'AFE ?
+- Le nombre de facteurs a-t-il été étudié avec plusieurs sources d'information plutôt que choisi automatiquement ?
+- Les solutions voisines ont-elles été examinées lorsque plusieurs nombres étaient plausibles ?
+- La méthode d'extraction est-elle cohérente avec les données et l'objectif ?
+- Le choix de rotation est-il justifiable ?
+- Chaque facteur est-il défini par un ensemble suffisamment clair de variables ?
+- Les cross-loadings et les faibles communalités ont-ils été examinés plutôt que simplement masqués ?
+- Les facteurs peuvent-ils recevoir une interprétation substantielle cohérente ?
+- Si une rotation oblique est utilisée, les corrélations entre facteurs ont-elles été examinées ?
+- La fiabilité a-t-elle été interprétée après la structure factorielle plutôt qu'à sa place ?
+- L'incertitude des loadings mérite-t-elle d'être examinée par bootstrap ?
+- Les conclusions restent-elles raisonnables lorsqu'on considère des solutions alternatives ?
+- Le rapport final explique-t-il les décisions plutôt que de simplement reproduire les sorties du logiciel ?
+
+Si plusieurs de ces questions restent sans réponse, l'analyse n'est probablement pas encore terminée.
+
+### Ce qu'il faut retenir
+
+Une analyse factorielle exploratoire est une **démarche de raisonnement**, pas une commande statistique unique.
+
+L'adéquation des données indique si une structure commune mérite d'être recherchée. Les méthodes de détermination du nombre de facteurs définissent des solutions plausibles. L'extraction estime la structure; la rotation aide à la rendre interprétable; les loadings, communalités et résidus permettent d'en examiner les détails.
+
+La fiabilité et le bootstrap ajoutent ensuite des informations sur la cohérence des groupes d'items et l'incertitude des estimations. La comparaison avec l'ACP rappelle enfin que le modèle factoriel commun répond à une question différente de la simple réduction dimensionnelle.
+
+Mais aucune de ces étapes ne remplace la décision centrale :
+
+> **La solution retenue doit former une représentation statistiquement défendable et substantiellement interprétable des variables étudiées.**
+
+C'est cette convergence, plutôt qu'un seuil, un indice ou une procédure automatique, qui constitue le véritable aboutissement d'une AFE.
+
+### Erreurs fréquentes
+
+| Erreur | Pourquoi c'est problématique | Ce qu'il faut faire à la place |
+|---|---|---|
+| Traiter une structure théorique connue comme acquise d'avance | Empêche de remettre en question ce que les données montrent réellement | Explorer véritablement, même avec une structure bien établie dans la littérature |
+| Choisir la solution la plus « propre » visuellement | Le fil conducteur est la défendabilité, pas la simplicité apparente | Soupeser ensemble les données, les diagnostics, les solutions alternatives, la stabilité et le sens substantiel |
+| Interpréter une structure complexe comme un signe d'échec de l'analyse | Certaines données comportent réellement des associations à plusieurs facteurs | Révéler la complexité plutôt que la masquer artificiellement avec un seuil élevé |
+| Rapporter une succession de sorties logicielles sans les relier | Le lecteur ne peut pas reconstruire le raisonnement | Expliquer ce qui a été examiné, décidé, pourquoi, et ce que cela signifie |
+| Présenter le rapport d'AnafacExp comme un texte final | C'est une base documentée, pas un texte scientifique achevé | Sélectionner, expliquer et adapter l'interprétation à la question étudiée |
+
+### Quiz
+
+::: {.callout-note}
+## Question 1 (numérique)
+
+Dans la littérature pédagogique, à combien de dimensions les neuf variables de Holzinger et Swineford sont-elles classiquement associées (aptitudes visuelles, verbales, de vitesse) ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**3.** Le cas 2 rappelle toutefois que cette structure classique doit quand même être explorée véritablement plutôt que traitée comme une réponse donnée d'avance.
+:::
+
+::: {.callout-note}
+## Question 2 (vrai ou faux)
+
+Vrai ou faux : selon ce chapitre, une structure comportant des cross-loadings révélés par l'AFE indique nécessairement une erreur d'analyse.
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**Faux.** Le cas 3 montre explicitement que lorsque les variables sont réellement liées à plusieurs dimensions dans la population, l'AFE doit révéler cette complexité plutôt que la faire disparaître.
+:::
+
+::: {.callout-note}
+## Question 3 (diagnostic de scénario)
+
+Deux solutions sont estimées sur les mêmes données. La première, obtenue avec un seuil de loading élevé, produit un tableau visuellement très net mais masque un cross-loading substantiel et important. La seconde, avec un seuil plus bas, est visuellement moins nette mais reflète fidèlement les associations observées. Laquelle privilégier selon la logique de ce chapitre ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+La seconde. Le fil conducteur du chapitre est la représentation la plus **défendable**, pas la plus propre visuellement. Masquer un cross-loading substantiel avec un seuil élevé ne fait pas disparaître l'association réelle — cela la rend seulement invisible dans le tableau, ce qui peut conduire à une interprétation trompeuse de la structure.
+:::
+
+### Exercices de synthèse
+
+**Exercice 12.1.** Chargez le BFI dans AnafacExp sans imposer d'abord cinq facteurs. Utilisez **Nombre de facteurs** pour déterminer les solutions que vous jugez plausibles.
+
+Comparez ensuite au moins deux solutions voisines. Pour chacune, examinez les loadings et tentez de nommer les facteurs sans regarder d'abord les noms théoriques des cinq dimensions du BFI.
+
+Quelle solution vous semble finalement la plus interprétable ? Votre choix correspond-il exactement à tous les critères numériques ?
+
+::: {.callout-caution collapse="true"}
+#### Éléments de réponse — Exercice 12.1
+
+Il n'est pas nécessaire que tous les critères numériques donnent exactement la même réponse.
+
+L'objectif est de montrer comment les critères permettent de définir plusieurs solutions plausibles, puis comment l'examen des loadings et du contenu des variables permet de les départager.
+
+Une solution à cinq facteurs possède évidemment un intérêt théorique particulier pour le BFI, mais la justification doit provenir de la combinaison entre résultats empiriques et interprétation, pas uniquement du nom du questionnaire.
+:::
+
+**Exercice 12.2.** Avec les données de Holzinger et Swineford, estimez une solution à trois facteurs avec ML et oblimin.
+
+Examinez successivement les loadings, les indices d'ajustement et les résidus. Identifiez au moins un élément qui soutient la solution et un élément qui invite à la nuancer.
+
+::: {.callout-caution collapse="true"}
+#### Éléments de réponse — Exercice 12.2
+
+Une solution utile ne doit pas nécessairement être parfaite.
+
+Certains regroupements de tests peuvent soutenir clairement l'interprétation de dimensions cognitives distinctes, alors que certains loadings, résidus ou indices peuvent montrer que la structure à trois facteurs ne reproduit pas toutes les relations avec la même qualité.
+
+Une conclusion appropriée doit rendre compte de ces deux aspects.
+:::
+
+**Exercice 12.3.** Utilisez les données simulées d'AnafacExp et créez une structure comportant des cross-loadings importants.
+
+Estimez la solution, puis augmentez le **Seuil loadings** jusqu'à ce que le tableau paraisse beaucoup plus simple.
+
+La structure statistique a-t-elle réellement changé ? Expliquez la différence entre **modifier l'affichage** et **modifier le modèle**.
+
+::: {.callout-caution collapse="true"}
+#### Éléments de réponse — Exercice 12.3
+
+Le seuil contrôle principalement ce qui est affiché ou retenu pour certaines lectures dans l'application. Il ne réestime pas les loadings pour les rendre égaux à zéro.
+
+Une association de .34 existe toujours dans la solution même si un seuil de .40 la masque.
+
+Le tableau peut donc paraître plus simple sans que la structure estimée soit devenue plus simple.
+:::
+
+**Exercice 12.4.** Reprenez la simulation précédente et comparez oblimin et varimax.
+
+Ne vous demandez pas simplement quelle rotation donne le tableau le plus propre. Examinez plutôt si les facteurs devraient raisonnablement pouvoir corréler et comment l'interprétation change entre les deux solutions.
+
+::: {.callout-caution collapse="true"}
+#### Éléments de réponse — Exercice 12.4
+
+Une rotation orthogonale impose des facteurs non corrélés, alors qu'une rotation oblique permet leurs relations.
+
+La comparaison doit donc porter sur la plausibilité de cette hypothèse et sur la qualité substantielle de la structure obtenue.
+
+Le fait qu'une rotation produise moins de cross-loadings visibles ne suffit pas à la rendre préférable.
+:::
+
+**Exercice 12.5.** Réalisez une AFE complète sur un jeu de données de votre choix dans AnafacExp, puis générez le rapport et ouvrez **Reproduire l'analyse**.
+
+Rédigez ensuite vous-même un court compte rendu de l'analyse sans copier le rapport automatiquement. Votre texte doit expliquer :
+
+- pourquoi une AFE était appropriée;
+- comment le nombre de facteurs a été choisi;
+- quelle extraction et quelle rotation ont été utilisées;
+- comment les facteurs ont été interprétés;
+- quelles incertitudes ou difficultés subsistent;
+- et quelle conclusion substantielle peut raisonnablement être tirée.
+
+::: {.callout-caution collapse="true"}
+#### Éléments de réponse — Exercice 12.5
+
+Il n'existe pas une réponse unique puisque le résultat dépend des données choisies.
+
+Un bon compte rendu doit toutefois montrer le **raisonnement analytique**. Il ne suffit pas d'énumérer KMO, Bartlett, nombre de facteurs et loadings.
+
+Le lecteur doit comprendre pourquoi les décisions ont été prises, quelles solutions alternatives ont été envisagées et pourquoi l'interprétation retenue paraît la plus défendable.
+:::

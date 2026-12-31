@@ -1,0 +1,480 @@
+# Adéquation des données {#sec-adequation}
+
+```{r}
+#| label: setup
+#| include: false
+
+source("_setup.R")
+
+data(bfi, package = "psych")
+
+vars <- c(
+  paste0("N", 1:5),
+  paste0("E", 1:5),
+  paste0("O", 1:5),
+  paste0("A", 1:5),
+  paste0("C", 1:5)
+)
+
+bfi_items <- bfi[, vars]
+
+bfi_items <- bfi_items[
+  complete.cases(bfi_items),
+]
+
+R_bfi <- cor(
+  bfi_items,
+  use = "complete.obs"
+)
+```
+
+::: {.callout-tip}
+## Objectifs d'apprentissage
+
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- Expliquer pourquoi l'adéquation des données doit être examinée avant l'extraction des facteurs
+- Interpréter le test de sphéricité de Bartlett et reconnaître sa sensibilité à la taille de l'échantillon
+- Interpréter l'indice KMO global et les MSA par variable
+- Interpréter le déterminant de la matrice de corrélation comme signal de redondance
+- Combiner plusieurs indices d'adéquation plutôt que de vous fier à un seul critère isolé
+:::
+
+::: {.callout-important}
+## Idée centrale
+
+Bartlett, KMO/MSA et le déterminant de la matrice de corrélation répondent à des questions différentes : les variables sont-elles corrélées entre elles, cette structure de corrélation est-elle compatible avec une variance commune, et existe-t-il une redondance excessive entre certaines variables ? Aucun de ces indices ne constitue à lui seul un verdict — l'adéquation des données s'évalue par leur **convergence**, pas par un seuil unique.
+:::
+
+::: {.callout-warning}
+## Pièges classiques
+
+- Traiter un test de Bartlett significatif comme une preuve que les données possèdent une bonne structure factorielle
+- Utiliser un seuil KMO (.60, .70...) comme frontière automatique entre données « acceptables » et « inacceptables »
+- Retirer une variable dès que son MSA est plus faible, sans examiner son rôle théorique ni ses corrélations
+- Ignorer un déterminant très proche de zéro, signe possible de multicolinéarité entre certaines variables
+- Appliquer une règle fixe du type « N/p » sans tenir compte de la force attendue des communalités et de la netteté de la structure
+:::
+
+## Pourquoi examiner l'adéquation des données ?
+
+Une analyse factorielle exploratoire n'est utile que si les variables présentent suffisamment de relations communes pour qu'une structure plus simple puisse raisonnablement les représenter. Si les variables sont pratiquement indépendantes les unes des autres, la recherche de facteurs communs a peu de sens. À l'inverse, des relations extrêmement fortes ou redondantes entre certaines variables peuvent également signaler des difficultés dans la matrice de corrélation.
+
+L'examen de l'adéquation précède donc l'extraction des facteurs. Il ne consiste pas à faire passer aux données un unique « test d'admission », mais à recueillir plusieurs indices complémentaires sur la structure des corrélations.
+
+Dans **AnafacExp**, cet examen repose notamment sur trois éléments : le test de sphéricité de Bartlett, l'indice KMO — global et par variable — et le déterminant de la matrice de corrélation. Aucun de ces indices ne doit être interprété isolément.
+
+## Le test de sphéricité de Bartlett
+
+Le test de sphéricité de Bartlett examine une question très générale : les corrélations observées sont-elles suffisamment différentes de zéro pour rejeter l'idée que les variables seraient essentiellement indépendantes ?
+
+Son hypothèse nulle est :
+
+$$
+H_0 : \mathbf{R} = \mathbf{I}
+$$
+
+où $\mathbf{R}$ représente la matrice de corrélation observée et $\mathbf{I}$ une matrice identité. Dans une matrice identité, toutes les corrélations entre variables distinctes sont nulles. Une telle structure ne fournirait aucune base à la recherche de facteurs communs.
+
+La statistique de Bartlett suit approximativement une distribution du $\chi^2$ :
+
+$$
+\chi^2 =
+-\left[
+n - 1 - \frac{2p+5}{6}
+\right]
+\ln|\mathbf{R}|
+$$
+
+avec
+
+$$
+df = \frac{p(p-1)}{2}.
+$$
+
+Ici, $n$ représente la taille de l'échantillon, $p$ le nombre de variables et $|\mathbf{R}|$ le déterminant de la matrice de corrélation.
+
+```{r}
+#| label: tbl-bartlett
+#| tbl-cap: "Test de sphéricité de Bartlett — BFI"
+#| echo: false
+
+bart <- psych::cortest.bartlett(
+  R_bfi,
+  n = nrow(bfi_items)
+)
+
+p_bart <- if (
+  bart$p.value < .001
+) {
+  "< .001"
+} else {
+  paste0(
+    "= ",
+    round(
+      bart$p.value,
+      3
+    )
+  )
+}
+
+data.frame(
+  Statistique = sprintf(
+    "χ²(%d)",
+    bart$df
+  ),
+  Valeur = round(
+    bart$chisq,
+    2
+  ),
+  `Valeur de p` = p_bart,
+  check.names = FALSE
+) |>
+  afe_kable(
+  )
+```
+
+Dans les données du BFI, le test permet de rejeter l'hypothèse d'une matrice identité. Il existe donc suffisamment de corrélations entre les variables pour que l'étude d'une structure commune soit envisageable.
+
+Il faut cependant être prudent : **un test significatif ne démontre pas que les données possèdent une bonne structure factorielle**. Il indique seulement que la matrice de corrélation n'est pas une matrice identité.
+
+::: {.callout-warning}
+## Sensibilité à la taille de l'échantillon
+
+Le test de Bartlett est sensible à la taille de l'échantillon. Avec un grand nombre d'observations, même des corrélations modestes peuvent suffire à produire un résultat statistiquement significatif.
+
+La valeur de $p$ doit donc être interprétée comme un élément du diagnostic préliminaire. Elle ne remplace ni l'examen de la matrice de corrélation ni celui du KMO et des autres caractéristiques des données.
+:::
+
+## L'indice KMO
+
+L'indice de Kaiser-Meyer-Olkin (KMO) compare l'importance des corrélations observées à celle des corrélations partielles entre les variables.
+
+Il peut s'écrire :
+
+$$
+\text{KMO}
+=
+\frac{
+\sum_{i \neq j} r_{ij}^2
+}{
+\sum_{i \neq j} r_{ij}^2
++
+\sum_{i \neq j} q_{ij}^2
+},
+$$
+
+où $r_{ij}$ représente la corrélation entre les variables $i$ et $j$, tandis que $q_{ij}$ représente leur corrélation partielle lorsque les autres variables sont prises en compte.
+
+L'idée est relativement intuitive. Une structure factorielle commune devient plus plausible lorsque les variables sont corrélées entre elles, mais que leurs corrélations partielles deviennent relativement faibles une fois l'information partagée avec les autres variables considérée.
+
+Un KMO plus élevé est donc généralement plus favorable à une représentation factorielle. Il ne faut toutefois pas traiter les seuils usuels comme des frontières naturelles séparant automatiquement des données « acceptables » de données « inacceptables ».
+
+```{r}
+#| label: tbl-kmo
+#| tbl-cap: "Indice KMO global — BFI"
+#| echo: false
+
+kmo_res <- psych::KMO(
+  R_bfi
+)
+
+data.frame(
+  Indice = "KMO global",
+  Valeur = round(
+    kmo_res$MSA,
+    3
+  )
+) |>
+  afe_kable(
+  )
+```
+
+::: {.callout-note icon=false}
+## 📘 Comment lire le KMO ?
+
+Dans la littérature, différentes conventions ont été proposées pour décrire les valeurs du KMO. On rencontre par exemple des repères autour de .60, .70, .80 ou .90.
+
+Ces conventions peuvent faciliter la communication, mais elles ne doivent pas devenir des verdicts automatiques. Une valeur relativement faible invite surtout à examiner plus attentivement les variables concernées, les corrélations observées et la qualité des solutions factorielles obtenues.
+:::
+
+## Le MSA : examiner l'adéquation variable par variable
+
+Le principe du KMO peut également être appliqué séparément à chacune des variables. On obtient alors une **mesure d'adéquation d'échantillonnage**, ou MSA (*Measure of Sampling Adequacy*).
+
+Le KMO global résume le comportement de l'ensemble de la matrice, alors que les MSA permettent de repérer des variables qui s'intègrent moins bien à la structure commune. Une variable dont le MSA est sensiblement plus faible que celui des autres mérite donc une attention particulière.
+
+Cela ne signifie pas qu'elle doit être automatiquement supprimée. Avant d'envisager son retrait, il faut examiner son rôle théorique, ses corrélations avec les autres variables, sa communalité et son comportement dans les différentes solutions factorielles.
+
+```{r}
+#| label: tbl-msa
+#| echo: false
+#| tbl-cap: "MSA par variable — BFI"
+
+msa_df <- data.frame(
+  Variable = names(
+    kmo_res$MSAi
+  ),
+  MSA = round(
+    kmo_res$MSAi,
+    3
+  )
+)
+
+afe_kable(
+  msa_df,
+  digits = 3
+)
+```
+
+::: {.callout-note icon=false}
+## 🖥️ Dans AnafacExp
+
+Dans **🔍 Préliminaires → Adéquation des données** (@fig-app-adequation), AnafacExp présente le KMO global, le test de Bartlett, le déterminant de la matrice de corrélation ainsi que les MSA par variable.
+
+L'objectif n'est pas de chercher un feu vert ou rouge unique. Examinez plutôt si les différents indices racontent une histoire cohérente et si certaines variables se distinguent nettement des autres.
+:::
+
+![Indicateurs d'adéquation des données (KMO, test de Bartlett, déterminant) pour le BFI dans AnafacExp.](images/fig3_1.png){#fig-app-adequation}
+
+## Le déterminant de la matrice de corrélation
+
+Le déterminant $|\mathbf{R}|$ fournit une information différente. Il renseigne sur la proximité éventuelle de la matrice de corrélation avec une matrice singulière.
+
+Lorsque les variables sont totalement indépendantes, la matrice de corrélation est une matrice identité et son déterminant vaut 1. Lorsque certaines variables deviennent presque des combinaisons exactes d'autres variables, le déterminant se rapproche de zéro.
+
+Un déterminant très petit peut donc signaler une forte redondance ou une multicolinéarité importante. Dans ce cas, la difficulté n'est plus l'absence de relations entre les variables, mais au contraire l'existence de relations tellement fortes que certaines variables apportent presque la même information.
+
+```{r}
+#| label: tbl-det
+#| tbl-cap: "Déterminant de la matrice de corrélation — BFI"
+#| echo: false
+
+det_R <- det(
+  R_bfi
+)
+
+data.frame(
+  Indice = "Déterminant de R",
+  Valeur = format(
+    det_R,
+    scientific = TRUE,
+    digits = 4
+  )
+) |>
+  afe_kable(
+  )
+```
+
+Le déterminant est surtout utile comme **signal diagnostique**. Une valeur très faible invite à examiner la matrice de corrélation pour repérer des variables presque redondantes; elle ne fournit pas, à elle seule, un diagnostic complet de multicolinéarité.
+
+## Examiner les indices ensemble
+
+Les trois examens précédents répondent à des questions différentes.
+
+Le test de Bartlett demande si la matrice de corrélation diffère suffisamment d'une matrice identité. Le KMO et les MSA examinent si les corrélations semblent présenter une structure commune relativement cohérente. Le déterminant attire l'attention sur une éventuelle redondance excessive entre les variables.
+
+Une conclusion sur l'adéquation doit donc s'appuyer sur **leur convergence**. Une valeur particulière peut mériter une investigation, mais elle ne devrait généralement pas conduire seule à poursuivre, arrêter ou modifier une analyse.
+
+```{r}
+#| label: tbl-synthese-adequation
+#| echo: false
+#| tbl-cap: "Rôle des principaux indices d'adéquation"
+
+data.frame(
+  Indice = c(
+    "Bartlett",
+    "KMO global",
+    "MSA",
+    "Déterminant"
+  ),
+  Question = c(
+    "Les variables présentent-elles globalement des corrélations ?",
+    "La structure des corrélations est-elle compatible avec une variance commune ?",
+    "Certaines variables s'intègrent-elles moins bien à cette structure ?",
+    "La matrice présente-t-elle une redondance potentiellement excessive ?"
+  ),
+  Lecture = c(
+    "Un rejet de H₀ soutient la poursuite de l'examen",
+    "Une valeur plus élevée est généralement plus favorable",
+    "Comparer les variables entre elles et examiner les valeurs faibles",
+    "Une valeur très proche de zéro mérite une investigation"
+  )
+) |>
+  afe_kable()
+```
+
+## La taille de l'échantillon
+
+L'adéquation d'une analyse factorielle ne dépend pas uniquement de la matrice de corrélation. La taille de l'échantillon influence également la précision avec laquelle les corrélations, les communalités et les loadings peuvent être estimés.
+
+Les anciennes règles fondées uniquement sur un nombre minimal d'observations ou sur un ratio fixe entre $n$ et $p$ sont faciles à retenir, mais elles sont trop générales pour constituer des critères absolus. La taille d'échantillon nécessaire dépend notamment de la force des loadings, du niveau des communalités, du nombre de variables par facteur et de la simplicité de la structure.
+
+Une structure très nette, caractérisée par des communalités relativement élevées et plusieurs variables fortement associées à chaque facteur, peut être estimée raisonnablement avec un échantillon plus modeste. Une structure complexe, comprenant des communalités faibles, des associations avec plusieurs facteurs ou peu de variables par dimension, exige davantage d'information.
+
+::: {.callout-tip}
+## Un meilleur réflexe que la règle « N/p »
+
+Ne demandez pas seulement : *mon échantillon est-il assez grand ?*
+
+Demandez plutôt : *mon échantillon est-il suffisamment informatif pour la structure que j'essaie d'estimer ?*
+
+La taille de l'échantillon, les communalités et la netteté de la structure doivent être considérées ensemble.
+:::
+
+## Exemple intégré : le BFI
+
+Pour les données du BFI utilisées dans ce manuel, le test de Bartlett rejette nettement l'hypothèse d'une matrice identité. Le KMO global et les MSA montrent également que les relations entre les variables présentent suffisamment de structure commune pour justifier la poursuite de l'examen factoriel.
+
+Cette conclusion ne signifie pas encore que la solution à cinq facteurs sera nécessairement la meilleure. Elle signifie seulement que les données présentent les caractéristiques générales nécessaires pour que la recherche de facteurs soit pertinente.
+
+La décision suivante sera donc plus difficile : **combien de facteurs faut-il retenir ?** C'est précisément l'objet du prochain chapitre.
+
+## Ce qu'il faut retenir
+
+L'examen de l'adéquation répond à une question préalable : les relations entre les variables offrent-elles une base raisonnable à une analyse factorielle ?
+
+Bartlett, KMO, MSA et déterminant fournissent des informations complémentaires. Ils sont plus utiles lorsqu'ils sont lus ensemble que lorsqu'ils sont transformés en une succession de règles automatiques.
+
+Une valeur inhabituelle doit susciter une question — *pourquoi cette variable ou cette matrice se comporte-t-elle ainsi ?* — plutôt qu'une action immédiate.
+
+Enfin, une bonne adéquation préliminaire ne garantit pas une bonne solution factorielle. Elle indique simplement qu'il est raisonnable de poursuivre l'analyse.
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est problématique | Ce qu'il faut faire à la place |
+|---|---|---|
+| Interpréter un Bartlett significatif comme preuve d'une bonne structure factorielle | Bartlett teste seulement si $\mathbf{R} \neq \mathbf{I}$, pas la qualité de la structure commune | Compléter avec le KMO, les MSA et l'examen substantif des variables |
+| Comparer le KMO à un seuil unique sans contexte | Les repères usuels (.60, .70, .80) sont des conventions, pas des frontières statistiques | Considérer le KMO avec les autres indices et la taille de l'échantillon |
+| Retirer automatiquement une variable à MSA faible | Le MSA signale une variable à examiner, pas nécessairement à exclure | Vérifier son rôle théorique, ses corrélations et sa communalité avant toute décision |
+| Ignorer un déterminant très proche de zéro | Peut signaler une multicolinéarité susceptible de déstabiliser l'estimation | Chercher les paires de variables presque redondantes dans la matrice |
+| Appliquer une règle fixe « N observations par variable » | Le $n$ nécessaire dépend de la force des communalités et de la netteté de la structure, pas seulement du nombre de variables | Raisonner en termes d'information disponible plutôt que de taille d'échantillon seule |
+
+## Quiz
+
+::: {.callout-note}
+## Question 1 (numérique)
+
+Si toutes les variables sont parfaitement indépendantes (la matrice de corrélation $\mathbf{R}$ est une matrice identité), quelle est la valeur du déterminant $|\mathbf{R}|$ ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**1.** Le déterminant d'une matrice identité vaut toujours 1. C'est en présence de redondance entre variables que le déterminant s'approche de 0.
+:::
+
+::: {.callout-note}
+## Question 2 (vrai ou faux)
+
+Vrai ou faux : un test de sphéricité de Bartlett significatif démontre que les données possèdent une bonne structure factorielle.
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**Faux.** Bartlett indique seulement que $\mathbf{R}$ diffère significativement d'une matrice identité — ce qui est presque toujours le cas avec un échantillon suffisamment grand. Ce test ne dit rien sur la qualité ou la netteté de la structure commune.
+:::
+
+::: {.callout-note}
+## Question 3 (diagnostic de scénario)
+
+Une analyste obtient un KMO global de .82, mais remarque qu'une variable en particulier a un MSA de .28 alors que toutes les autres variables ont des MSA supérieurs à .75. Que devrait-elle faire ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+Elle ne devrait pas conclure que l'ensemble des données est inadéquat — le KMO global est bon et seule une variable se distingue. Elle devrait plutôt examiner cette variable spécifiquement : son rôle théorique, ses corrélations avec les autres variables et sa communalité dans une solution exploratoire, avant de décider si elle mérite d'être retirée ou simplement surveillée.
+:::
+
+## Exercices
+
+**Exercice 3.1.** Les données de Holzinger et Swineford comprennent neuf variables mesurées auprès de 301 participants. Examinez le KMO global, les MSA, le test de Bartlett et le déterminant de la matrice de corrélation.
+
+À partir de ces résultats, rédigez une courte conclusion répondant aux questions suivantes : les variables présentent-elles suffisamment de relations communes pour poursuivre une AFE ? Certaines variables méritent-elles une attention particulière ? Existe-t-il un signe de redondance excessive entre les variables ?
+
+```{r}
+#| label: ex-holzinger
+#| echo: false
+
+data(
+  HolzingerSwineford1939,
+  package = "lavaan"
+)
+
+hs <- HolzingerSwineford1939[
+  ,
+  paste0(
+    "x",
+    1:9
+  )
+]
+```
+
+::: {.callout-caution collapse="true"}
+## Solution — Exercice 3.1
+
+```{r}
+#| label: sol-31
+#| echo: false
+
+R_hs <- cor(
+  hs
+)
+
+kmo_hs <- psych::KMO(
+  R_hs
+)
+
+bar_hs <- psych::cortest.bartlett(
+  R_hs,
+  n = nrow(hs)
+)
+
+data.frame(
+  Indice = c(
+    "KMO global",
+    "Bartlett",
+    "Déterminant"
+  ),
+  Résultat = c(
+    round(
+      kmo_hs$MSA,
+      3
+    ),
+    sprintf(
+      "χ²(%d) = %.2f, p < .001",
+      bar_hs$df,
+      bar_hs$chisq
+    ),
+    format(
+      det(R_hs),
+      scientific = TRUE,
+      digits = 4
+    )
+  )
+) |>
+  afe_kable()
+```
+
+Les résultats indiquent que la matrice de corrélation est clairement différente d'une matrice identité et que sa structure générale est compatible avec la recherche de facteurs communs. Le déterminant ne suggère pas, à lui seul, une redondance suffisamment importante pour remettre en cause l'analyse.
+
+La conclusion appropriée n'est donc pas que les données « réussissent » un test d'adéquation, mais qu'**aucun des examens préliminaires ne fournit ici de raison importante de renoncer à l'AFE**. La structure factorielle elle-même devra ensuite être étudiée.
+:::
+
+**Exercice 3.2.** Considérez deux situations.
+
+Dans la première, une matrice de corrélation comporte uniquement des corrélations très faibles, généralement inférieures à .15. Dans la seconde, plusieurs variables présentent des corrélations supérieures à .95.
+
+Expliquez pourquoi ces deux situations peuvent être problématiques pour une AFE, mais pour des raisons opposées. Indiquez quels indices étudiés dans ce chapitre pourraient attirer votre attention dans chaque cas.
+
+::: {.callout-caution collapse="true"}
+## Solution — Exercice 3.2
+
+Lorsque presque toutes les corrélations sont très faibles, il existe peu de variance commune à représenter. Bartlett peut éventuellement ne pas permettre de rejeter l'hypothèse d'une matrice identité dans un petit échantillon, et le KMO risque également d'être peu favorable. Le problème est alors une **absence de structure commune suffisante**.
+
+Lorsque plusieurs corrélations approchent au contraire 1, certaines variables deviennent presque redondantes. Le déterminant de la matrice peut alors devenir extrêmement faible. Le problème est cette fois une **redondance excessive** plutôt qu'une absence de relations.
+
+Ces deux exemples montrent pourquoi l'adéquation ne peut pas être résumée par une seule règle : une bonne matrice factorisable doit présenter suffisamment de relations communes, sans être dominée par des variables pratiquement dupliquées.
+:::

@@ -1,0 +1,893 @@
+# Bootstrap des loadings {#sec-bootstrap}
+
+```{r}
+#| label: setup
+#| include: false
+
+source("_setup.R")
+
+data(
+  bfi,
+  package = "psych"
+)
+
+vars <- c(
+  paste0("N", 1:5),
+  paste0("E", 1:5),
+  paste0("O", 1:5),
+  paste0("A", 1:5),
+  paste0("C", 1:5)
+)
+
+bfi_items <- bfi[, vars]
+
+bfi_items <- bfi_items[
+  complete.cases(bfi_items),
+]
+
+res_bfi <- psych::fa(
+  bfi_items,
+  nfactors = 5,
+  fm = "pa",
+  rotate = "oblimin",
+  missing = TRUE
+)
+
+lam_orig <- as.matrix(
+  unclass(
+    res_bfi$loadings
+  )
+)
+```
+
+::: {.callout-tip}
+## Objectifs d'apprentissage
+
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- Expliquer pourquoi un loading est une estimation soumise à l'incertitude d'échantillonnage
+- Décrire le principe du bootstrap et les étapes nécessaires pour l'appliquer à une AFE
+- Expliquer pourquoi l'alignement des facteurs (permutation et signe) est indispensable avant de comparer des réplications
+- Interpréter un intervalle percentile bootstrap, y compris son asymétrie éventuelle
+- Distinguer ce que le bootstrap révèle (la précision d'une estimation) de ce qu'il ne détermine pas (le nombre de facteurs, l'interprétation substantielle)
+:::
+
+::: {.callout-important}
+## Idée centrale
+
+Un loading est une estimation, pas une constante : le bootstrap révèle comment il varierait sous des échantillons répétés, mais seulement après avoir corrigé les deux indéterminations propres à l'AFE — la permutation des facteurs et l'orientation de leurs signes. Sans cet alignement, les intervalles deviennent artificiellement larges et trompeurs. Un intervalle bootstrap informe sur la précision d'un loading particulier ; il ne remplace ni le choix du nombre de facteurs ni l'interprétation substantielle de la solution.
+:::
+
+::: {.callout-warning}
+## Pièges classiques
+
+- Comparer des loadings de réplications bootstrap sans les aligner en permutation et en signe
+- Symétriser artificiellement un intervalle percentile alors que son asymétrie est elle-même informative
+- Déclarer un facteur entier « instable » à partir d'un seul loading dont l'intervalle traverse zéro
+- Utiliser le bootstrap pour décider du nombre de facteurs plutôt que pour examiner la précision d'une solution déjà retenue
+- Ignorer un faible taux de réplications valides simplement parce que des intervalles peuvent techniquement être calculés
+:::
+
+## Un loading estimé n'est pas une constante
+
+Une solution factorielle est obtenue à partir d'un échantillon. Si l'on recueillait un autre échantillon dans la même population, les corrélations observées changeraient légèrement et les loadings estimés changeraient eux aussi.
+
+Un loading de .55 ne signifie donc pas que la valeur correspondante dans la population est exactement .55. Comme toute estimation statistique, il comporte une certaine **incertitude d'échantillonnage**.
+
+Cette incertitude est particulièrement importante lorsque certains facteurs sont faiblement définis, lorsque les communalités sont modestes, lorsque l'échantillon est limité ou lorsque plusieurs variables présentent des associations avec plusieurs facteurs.
+
+Le bootstrap fournit un moyen empirique d'étudier cette variabilité.
+
+::: {.callout-note icon=false}
+## 🖥️ Dans AnafacExp
+
+Dans **🔬 Analyse → 🔀 Bootstrap**, AnafacExp permet de réestimer la solution factorielle sur de nombreux échantillons bootstrap.
+
+L'application présente ensuite, pour les loadings retenus par le seuil d'affichage :
+
+- le loading de la solution originale;
+- la borne inférieure de l'intervalle bootstrap à 95 %;
+- la borne supérieure;
+- un graphique montrant simultanément l'estimation et son incertitude.
+
+Le bootstrap ne remplace donc pas l'analyse des loadings. Il ajoute une question : **avec quelle précision ces loadings sont-ils estimés ?**
+:::
+
+![Représentation graphique des intervalles bootstrap par facteur dans AnafacExp — le point indique le loading estimé, la barre l'intervalle à 95 %.](images/fig9_2.png){#fig-app-bootstrap-graphique}
+
+## Principe du bootstrap
+
+Le bootstrap repose sur le rééchantillonnage avec remise. À partir d'un échantillon comportant $n$ observations, on construit un nouvel échantillon de même taille en tirant aléatoirement des observations parmi les $n$ observations originales.
+
+Certaines observations peuvent apparaître plusieurs fois dans une réplication bootstrap, alors que d'autres n'y apparaissent pas. Une nouvelle AFE est ensuite estimée sur cet échantillon.
+
+Le processus est répété un grand nombre de fois. Pour un loading donné, on obtient ainsi une distribution empirique :
+
+$$
+\lambda_{ij}^{*(1)},
+\lambda_{ij}^{*(2)},
+\ldots,
+\lambda_{ij}^{*(B)},
+$$
+
+où $B$ représente le nombre de réplications bootstrap.
+
+Cette distribution montre comment le loading aurait tendance à varier si l'on répétait l'échantillonnage dans des conditions similaires.
+
+## Les grandes étapes
+
+Pour une solution factorielle donnée, le bootstrap suit essentiellement la démarche suivante :
+
+1. tirer $n$ observations avec remise;
+2. réestimer exactement la même solution factorielle;
+3. faire correspondre les facteurs obtenus à ceux de la solution originale;
+4. conserver les loadings de la réplication admissible;
+5. recommencer de nombreuses fois;
+6. examiner la distribution des loadings ainsi obtenus.
+
+Les étapes 2 et 3 sont particulièrement importantes. Le nombre de facteurs, la méthode d'extraction et la rotation doivent demeurer les mêmes afin que les réplications portent sur la **même solution analytique**.
+
+## Pourquoi faut-il aligner les facteurs ?
+
+Les facteurs d'une AFE n'ont pas une identité numérique intrinsèque. Un facteur appelé F1 dans la solution originale peut apparaître comme F2 dans une réplication bootstrap sans que la structure substantielle ait réellement changé.
+
+Le signe d'un facteur peut également être inversé. Par exemple, les loadings :
+
+$$
+(.70,\ .65,\ .61)
+$$
+
+et :
+
+$$
+(-.70,\ -.65,\ -.61)
+$$
+
+décrivent exactement la même orientation factorielle, mais dans des directions opposées.
+
+Si ces changements d'ordre et de signe ne sont pas corrigés, on mélange artificiellement des facteurs différents dans la même distribution bootstrap. Les intervalles obtenus deviennent alors beaucoup plus larges et peuvent être totalement trompeurs.
+
+::: {.callout-important}
+## Deux indéterminations doivent être corrigées
+
+Pour comparer une réplication bootstrap à la solution originale, il faut tenir compte :
+
+**de la permutation des facteurs**, parce que F1 et F2 peuvent échanger leur position;
+
+**de l'orientation des signes**, parce qu'un facteur peut réapparaître avec tous ses loadings inversés.
+
+AnafacExp effectue cet alignement avant de construire les intervalles bootstrap.
+:::
+
+## Une réplication peut aussi être inadmissible
+
+Toutes les réplications bootstrap ne produisent pas nécessairement une solution factorielle exploitable. Une réplication peut ne pas converger, produire une solution de Heywood ou mener à une structure impossible à faire correspondre convenablement à la solution originale.
+
+Dans ce cas, il est préférable de ne pas utiliser cette réplication pour calculer les intervalles. AnafacExp indique donc le **nombre de réplications valides sur le nombre demandé**.
+
+Une petite proportion de réplications écartées n'est pas nécessairement inquiétante. En revanche, si une proportion importante des rééchantillonnages ne permet pas de retrouver une solution admissible, cette difficulté devient elle-même une information sur la fragilité de la structure.
+
+::: {.callout-note icon=false}
+## 📘 Réplications demandées et réplications valides
+
+Supposons que 500 réplications soient demandées et que 487 produisent une solution utilisable.
+
+Les intervalles sont construits à partir des **487 réplications valides**, et non en traitant les 13 échecs comme des loadings égaux à zéro.
+
+Le nombre de réplications valides fait donc partie des informations à examiner.
+:::
+
+## Les intervalles percentile
+
+AnafacExp utilise des **intervalles bootstrap percentile**. Pour un intervalle à 95 %, les bornes correspondent aux quantiles 2,5 % et 97,5 % de la distribution empirique du loading :
+
+$$
+IC_{95\%}
+=
+\left[
+Q_{.025},
+Q_{.975}
+\right].
+$$
+
+Cette méthode ne suppose pas que la distribution bootstrap soit parfaitement normale ni symétrique.
+
+C'est précisément pourquoi les intervalles obtenus peuvent être **asymétriques autour du loading observé**.
+
+## Pourquoi un intervalle peut-il être asymétrique ?
+
+Supposons qu'un loading estimé soit égal à .70. Il serait incorrect de s'attendre nécessairement à un intervalle de la forme :
+
+$$
+[.50,\ .90].
+$$
+
+Les réplications peuvent produire une distribution où le loading descend parfois beaucoup plus fortement qu'il ne monte. On pourrait alors obtenir, par exemple :
+
+$$
+[.22,\ .78].
+$$
+
+L'estimation originale n'est pas au centre de cet intervalle, et ce n'est pas une erreur.
+
+L'asymétrie peut indiquer que la distribution d'échantillonnage du loading elle-même est asymétrique. L'un des intérêts du bootstrap est justement de pouvoir révéler cette forme d'incertitude plutôt que de l'effacer en imposant un intervalle symétrique.
+
+::: {.callout-tip}
+## Ne symétrisez pas l'intervalle
+
+Un IC bootstrap fortement asymétrique mérite d'être **interprété**, pas corrigé artificiellement.
+
+Il peut indiquer qu'un loading est généralement élevé mais devient beaucoup plus faible dans une partie des rééchantillonnages, par exemple parce que la structure de ce facteur est moins nettement définie dans certains échantillons.
+:::
+
+## Exemple avec le BFI
+
+Pour illustrer le principe sans alourdir inutilement la compilation du manuel, nous utiliserons les dix items de névrosisme et d'extraversion et une solution à deux facteurs.
+
+```{r}
+#| label: bootstrap-prep
+#| echo: false
+#| cache: true
+
+items_ne <- bfi_items[
+  ,
+  c(
+    paste0("N", 1:5),
+    paste0("E", 1:5)
+  )
+]
+
+res_ne <- psych::fa(
+  items_ne,
+  nfactors = 2,
+  fm = "pa",
+  rotate = "oblimin",
+  missing = TRUE
+)
+
+lam_ref <- as.matrix(
+  unclass(
+    res_ne$loadings
+  )
+)
+
+permutations <- function(x) {
+
+  if (
+    length(x) == 1
+  ) {
+    return(
+      matrix(
+        x,
+        nrow = 1
+      )
+    )
+  }
+
+  do.call(
+    rbind,
+    lapply(
+      seq_along(x),
+      function(i) {
+
+        rest <- permutations(
+          x[-i]
+        )
+
+        cbind(
+          x[i],
+          rest
+        )
+      }
+    )
+  )
+}
+
+align_loadings <- function(
+  lam_b,
+  lam_ref
+) {
+
+  nf <- ncol(
+    lam_ref
+  )
+
+  C <- matrix(
+    NA_real_,
+    nf,
+    nf
+  )
+
+  for (
+    j in seq_len(nf)
+  ) {
+    for (
+      k in seq_len(nf)
+    ) {
+
+      C[j, k] <- suppressWarnings(
+        cor(
+          lam_ref[, j],
+          lam_b[, k],
+          use = "complete.obs"
+        )
+      )
+    }
+  }
+
+  if (
+    any(
+      !is.finite(C)
+    )
+  ) {
+    return(
+      NULL
+    )
+  }
+
+  perms <- permutations(
+    seq_len(nf)
+  )
+
+  scores <- apply(
+    perms,
+    1,
+    function(pr) {
+      sum(
+        abs(
+          C[
+            cbind(
+              seq_len(nf),
+              pr
+            )
+          ]
+        )
+      )
+    }
+  )
+
+  best <- perms[
+    which.max(scores),
+    ,
+    drop = TRUE
+  ]
+
+  aligned <- lam_b[
+    ,
+    best,
+    drop = FALSE
+  ]
+
+  for (
+    j in seq_len(nf)
+  ) {
+
+    rj <- cor(
+      lam_ref[, j],
+      aligned[, j],
+      use = "complete.obs"
+    )
+
+    if (
+      is.finite(rj) &&
+      rj < 0
+    ) {
+      aligned[, j] <- -aligned[, j]
+    }
+  }
+
+  aligned
+}
+```
+
+Le code précédent reste volontairement invisible dans le manuel. Il reproduit simplement une opération indispensable : faire correspondre les facteurs avant de comparer leurs loadings.
+
+## Rééchantillonnage
+
+```{r}
+#| label: bootstrap-manuel
+#| echo: false
+#| cache: true
+
+set.seed(42)
+
+B <- 200
+n <- nrow(items_ne)
+p <- ncol(items_ne)
+nf <- 2
+
+lam_boot <- array(
+  NA_real_,
+  dim = c(
+    p,
+    nf,
+    B
+  )
+)
+
+n_ok <- 0
+
+for (
+  b in seq_len(B)
+) {
+
+  idx <- sample(
+    seq_len(n),
+    size = n,
+    replace = TRUE
+  )
+
+  res_b <- tryCatch(
+    suppressWarnings(
+      psych::fa(
+        items_ne[
+          idx,
+          ,
+          drop = FALSE
+        ],
+        nfactors = nf,
+        fm = "pa",
+        rotate = "oblimin",
+        missing = TRUE
+      )
+    ),
+    error = function(e) {
+      NULL
+    }
+  )
+
+  if (
+    is.null(res_b)
+  ) {
+    next
+  }
+
+  lam_b <- tryCatch(
+    as.matrix(
+      unclass(
+        res_b$loadings
+      )
+    ),
+    error = function(e) {
+      NULL
+    }
+  )
+
+  if (
+    is.null(lam_b) ||
+    nrow(lam_b) != p ||
+    ncol(lam_b) != nf ||
+    any(
+      !is.finite(lam_b)
+    )
+  ) {
+    next
+  }
+
+  lam_aligned <- tryCatch(
+    align_loadings(
+      lam_b,
+      lam_ref
+    ),
+    error = function(e) {
+      NULL
+    }
+  )
+
+  if (
+    is.null(lam_aligned)
+  ) {
+    next
+  }
+
+  n_ok <- n_ok + 1
+
+  lam_boot[
+    ,
+    ,
+    n_ok
+  ] <- lam_aligned
+}
+
+lam_boot <- lam_boot[
+  ,
+  ,
+  seq_len(n_ok),
+  drop = FALSE
+]
+```
+
+Cet exemple utilise 200 réplications afin de limiter le temps nécessaire à la compilation du manuel. Dans AnafacExp, un nombre plus élevé peut être utilisé directement dans l'onglet Bootstrap.
+
+## Calculer les intervalles
+
+```{r}
+#| label: compute-ci
+#| echo: false
+
+rows_ci <- list()
+
+for (
+  j in seq_len(nf)
+) {
+
+  for (
+    i in seq_len(p)
+  ) {
+
+    vals <- lam_boot[
+      i,
+      j,
+      ,
+      drop = TRUE
+    ]
+
+    vals <- vals[
+      is.finite(vals)
+    ]
+
+    if (
+      length(vals) < 10
+    ) {
+      next
+    }
+
+    ic <- quantile(
+      vals,
+      probs = c(
+        0.025,
+        0.975
+      ),
+      na.rm = TRUE,
+      names = FALSE
+    )
+
+    rows_ci[[
+      length(rows_ci) + 1
+    ]] <- data.frame(
+      Variable = rownames(
+        lam_ref
+      )[i],
+      Facteur = paste0(
+        "F",
+        j
+      ),
+      Loading = round(
+        lam_ref[i, j],
+        3
+      ),
+      `IC 2.5 %` = round(
+        ic[1],
+        3
+      ),
+      `IC 97.5 %` = round(
+        ic[2],
+        3
+      ),
+      check.names = FALSE
+    )
+  }
+}
+
+df_ci <- do.call(
+  rbind,
+  rows_ci
+)
+```
+
+```{r}
+#| label: tbl-bootstrap
+#| echo: false
+#| tbl-cap: "Intervalles bootstrap à 95 % pour les principaux loadings de la solution à deux facteurs"
+
+df_ci_filt <- df_ci[
+  abs(
+    df_ci$Loading
+  ) >= 0.35,
+  ,
+  drop = FALSE
+]
+
+afe_kable(
+  df_ci_filt
+)
+```
+
+Le tableau contient maintenant exactement l'information nécessaire : estimation originale et intervalle d'incertitude. Il n'est pas nécessaire d'ajouter une colonne transformant cette information en verdict.
+
+## Comment lire la largeur d'un intervalle ?
+
+Un intervalle relativement étroit indique que le loading varie peu parmi les réplications bootstrap. Son estimation est donc relativement précise dans les conditions observées.
+
+Un intervalle plus large signifie que le loading est davantage sensible aux variations d'échantillonnage. La valeur obtenue dans l'échantillon original doit alors être interprétée avec davantage de prudence.
+
+Il faut surtout comparer ces intervalles **dans le contexte de la solution entière**. Un seul loading un peu moins précis ne signifie pas nécessairement que le facteur entier est mal défini.
+
+## Que signifie un intervalle qui traverse zéro ?
+
+Lorsqu'un intervalle traverse zéro, certaines réplications produisent une association positive et d'autres une association nulle ou négative après alignement.
+
+Cela indique une incertitude plus importante concernant le sens ou l'importance de ce loading. C'est une information utile, particulièrement si la variable joue un rôle central dans l'interprétation du facteur.
+
+Il serait cependant excessif de conclure automatiquement :
+
+> « IC traverse zéro = facteur instable. »
+
+Le loading n'est qu'un élément de la solution. Il faut également examiner les autres variables du facteur, les communalités, les associations multiples et l'organisation générale des réplications.
+
+::: {.callout-important}
+## De l'incertitude, pas un verdict
+
+Un intervalle qui reste nettement du même côté de zéro indique que le sens du loading est bien déterminé dans les réplications.
+
+Un intervalle qui traverse zéro indique davantage d'incertitude.
+
+Cette distinction est informative, mais elle ne doit pas être transformée mécaniquement en catégories **stable / instable**.
+:::
+
+## Le graphique des intervalles
+
+```{r}
+#| label: fig-bootstrap-ci
+#| echo: false
+#| fig-cap: "Loadings et intervalles bootstrap à 95 %. Le point représente l'estimation originale et la barre son intervalle percentile."
+#| fig-height: 7
+
+df_plot <- df_ci_filt
+
+df_plot$Variable <- factor(
+  df_plot$Variable,
+  levels = rev(
+    unique(
+      df_plot$Variable
+    )
+  )
+)
+
+ggplot(
+  df_plot,
+  aes(
+    x = Loading,
+    y = Variable
+  )
+) +
+  geom_vline(
+    xintercept = 0,
+    linetype = "dashed",
+    color = col_gris
+  ) +
+  geom_errorbar(
+    aes(
+      xmin = `IC 2.5 %`,
+      xmax = `IC 97.5 %`
+    ),
+    width = 0.3,
+    linewidth = 0.9
+  ) +
+  geom_point(
+    size = 3.5
+  ) +
+  facet_wrap(
+    ~ Facteur,
+    scales = "free_x"
+  ) +
+  labs(
+    title = "Intervalles bootstrap des loadings",
+    subtitle = paste0(
+      n_ok,
+      " réplications valides sur ",
+      B
+    ),
+    x = "Loading",
+    y = NULL
+  ) +
+  theme_afe(
+    base_size = 15
+  ) +
+  theme(
+    plot.title = element_text(
+      size = 17,
+      face = "bold"
+    ),
+    plot.subtitle = element_text(
+      size = 13
+    ),
+    axis.title.x = element_text(
+      size = 14
+    ),
+    axis.text.x = element_text(
+      size = 12
+    ),
+    axis.text.y = element_text(
+      size = 12
+    ),
+    strip.text = element_text(
+      size = 14,
+      face = "bold"
+    )
+  )
+```
+
+Le graphique permet de repérer immédiatement les loadings dont l'incertitude est faible et ceux dont la distribution est plus étendue. Il fait également ressortir les intervalles asymétriques, qui seraient moins évidents dans un simple tableau.
+
+## Combien de réplications faut-il utiliser ?
+
+Avec très peu de réplications, les quantiles 2,5 % et 97,5 % sont eux-mêmes estimés de manière grossière. Cent réplications peuvent être suffisantes pour expérimenter avec la méthode, mais elles donnent peu d'observations dans les extrémités de la distribution.
+
+Pour une analyse interprétée sérieusement, quelques centaines de réplications constituent un point de départ beaucoup plus raisonnable. AnafacExp utilise **500 réplications par défaut**, tout en permettant d'augmenter ce nombre lorsque l'on souhaite une estimation plus précise des intervalles.
+
+Un nombre plus élevé améliore la précision numérique du bootstrap, mais augmente naturellement le temps de calcul. Il ne peut toutefois pas compenser une solution factorielle fondamentalement mal définie.
+
+::: {.callout-note icon=false}
+## 🖥️ Dans AnafacExp
+
+L'onglet **🔀 Bootstrap** (@fig-app-bootstrap-tableau) permet de choisir le nombre de réplications et une graine de génération aléatoire.
+
+Pour l'apprentissage, un petit nombre de réplications permet d'observer rapidement le mécanisme. Pour interpréter réellement les intervalles, utilisez plutôt les **500 réplications proposées par défaut**, ou davantage lorsque le temps de calcul le permet.
+:::
+
+![Tableau des loadings et de leurs intervalles de confiance bootstrap dans AnafacExp.](images/fig9_1.png){#fig-app-bootstrap-tableau}
+
+## Taille d'échantillon et précision
+
+Un échantillon plus grand fournit généralement des corrélations plus précises et conduit donc souvent à des loadings moins variables. Il est alors fréquent d'observer des intervalles bootstrap plus étroits.
+
+La relation n'est cependant pas déterminée uniquement par $n$. La force des loadings, les communalités, le nombre de variables par facteur, les associations multiples et la simplicité de la structure jouent également un rôle important.
+
+Il serait donc trop simpliste de déclarer qu'un échantillon de 200 est « stable » et qu'un échantillon de 150 ne l'est pas. Deux études ayant le même $n$ peuvent produire des niveaux d'incertitude très différents selon la qualité de leur structure factorielle.
+
+Le bootstrap présente justement l'avantage de montrer cette incertitude dans **les données réellement analysées**, plutôt que de la déduire uniquement d'une règle générale sur la taille d'échantillon.
+
+## Bootstrap et choix du nombre de facteurs
+
+Le bootstrap doit être appliqué à une solution qui mérite déjà d'être examinée. Il ne constitue pas la méthode principale de sélection du nombre de facteurs.
+
+Cependant, si deux solutions voisines restent toutes deux plausibles, leur comportement au bootstrap peut apporter une information supplémentaire. Une solution où plusieurs facteurs changent fréquemment de composition ou où de nombreux loadings présentent des intervalles très larges mérite davantage de prudence.
+
+Le bootstrap rejoint ainsi le principe développé dans les chapitres précédents : les décisions ne reposent pas sur un critère unique. Une solution convaincante doit présenter une structure claire, substantiellement interprétable et suffisamment reproductible pour que ses principales conclusions ne reposent pas sur quelques particularités de l'échantillon.
+
+## Parcours dans AnafacExp
+
+Le bootstrap intervient **après** avoir construit et interprété une solution factorielle. Il n'est pas logique de commencer par bootstrapper une solution dont le nombre de facteurs ou la rotation n'ont pas encore été examinés.
+
+Dans **Analyse**, choisissez d'abord le nombre de facteurs, la méthode d'extraction et la rotation. Examinez les loadings, les communalités, les corrélations entre facteurs, les résidus et l'interprétation générale.
+
+Lorsque la solution paraît suffisamment défendable, passez à **Bootstrap**. Comparez alors la largeur des intervalles entre variables et repérez les éléments de l'interprétation qui reposent sur des estimations relativement précises ou, au contraire, plus incertaines.
+
+::: {.callout-note icon=false}
+## 🖥️ Une expérience utile dans AnafacExp
+
+Avec des données simulées, générez d'abord une structure comportant des loadings primaires relativement élevés et peu d'associations secondaires. Estimez la solution et lancez le bootstrap.
+
+Modifiez ensuite les paramètres de simulation pour produire des loadings plus faibles ou davantage de cross-loadings, puis répétez l'analyse.
+
+La comparaison des intervalles permet de voir directement comment une structure factorielle plus ambiguë se traduit par une plus grande incertitude des loadings.
+:::
+
+## Ce qu'il faut retenir
+
+Le bootstrap permet d'étudier l'incertitude d'échantillonnage des loadings en réestimant la même solution factorielle sur de nombreux échantillons obtenus avec remise.
+
+Avant de comparer les réplications, les facteurs doivent être alignés. Leur ordre peut changer et leurs signes peuvent s'inverser sans que leur signification substantielle ait changé.
+
+Les intervalles percentile n'ont aucune raison d'être symétriques autour du loading original. Leur asymétrie peut elle-même apporter une information importante sur la distribution de l'estimation.
+
+Un intervalle étroit indique davantage de précision; un intervalle large indique davantage d'incertitude. Le passage par zéro mérite une attention particulière, mais ne doit pas être transformé en verdict automatique de stabilité ou d'instabilité.
+
+Enfin, le bootstrap ne remplace ni le choix du nombre de facteurs ni l'interprétation substantielle. Il ajoute une dimension essentielle à l'analyse : **dans quelle mesure les conclusions que nous tirons de cet échantillon semblent-elles résistantes aux fluctuations d'échantillonnage ?**
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est problématique | Ce qu'il faut faire à la place |
+|---|---|---|
+| Comparer des loadings de réplications bootstrap sans les aligner | F1 peut devenir F2, et un facteur peut changer de signe, sans aucun changement substantiel réel | Toujours aligner permutation et signe avant de construire les intervalles (AnafacExp le fait automatiquement) |
+| Forcer un intervalle symétrique autour du loading original | L'asymétrie de la distribution bootstrap est elle-même une information | Utiliser les intervalles percentile tels quels, sans les symétriser artificiellement |
+| Déclarer un facteur « instable » à partir d'un seul loading traversant zéro | L'intervalle concerne ce loading précis, pas l'ensemble du facteur | Examiner tous les loadings définissant le facteur avant de juger sa stabilité globale |
+| Utiliser le bootstrap pour choisir le nombre de facteurs | Le bootstrap évalue la précision d'une solution déjà retenue ; ce n'est pas son rôle premier | Déterminer le nombre de facteurs avec les méthodes du chapitre 4, puis bootstrapper la solution retenue |
+| Ignorer un faible taux de réplications valides | Un taux élevé de réplications inadmissibles signale une solution difficile à reproduire | Considérer ce taux comme un indice de fragilité à part entière |
+
+## Quiz
+
+::: {.callout-note}
+## Question 1 (numérique)
+
+Combien de réplications bootstrap AnafacExp utilise-t-il par défaut ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**500.** Ce nombre peut être augmenté pour une estimation plus précise des intervalles, au prix d'un temps de calcul plus long.
+:::
+
+::: {.callout-note}
+## Question 2 (vrai ou faux)
+
+Vrai ou faux : les loadings (.70, .65, .61) et (-.70, -.65, -.61) décrivent deux facteurs différents.
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**Faux.** Ils décrivent la même orientation factorielle, simplement dans des directions opposées. C'est précisément pour cette raison que l'orientation des signes doit être alignée avant de comparer une réplication bootstrap à la solution originale.
+:::
+
+::: {.callout-note}
+## Question 3 (diagnostic de scénario)
+
+Un loading de .52 possède un intervalle de confiance bootstrap à 95 % de $[.08,\ .71]$, nettement asymétrique. Un étudiant souhaite le rapporter de façon simplifiée comme $.52 \pm .12$. Que lui répondez-vous ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+Cette simplification ferait perdre une information réelle : l'asymétrie de l'intervalle montre que la distribution bootstrap de ce loading n'est pas symétrique — ici, le loading semble pouvoir descendre relativement plus qu'il ne peut monter. Il vaut mieux rapporter les deux bornes percentile telles quelles plutôt que de les remplacer par une marge d'erreur symétrique artificielle.
+:::
+
+## Exercices
+
+**Exercice 9.1.** Dans AnafacExp, chargez le **BFI — Big Five Inventory**, estimez une solution factorielle que vous jugez interprétable et lancez le bootstrap avec 500 réplications.
+
+Repérez un loading ayant un intervalle relativement étroit et un autre dont l'intervalle est sensiblement plus large. Comparez leurs rôles dans l'interprétation du facteur.
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 9.1
+
+Un intervalle étroit indique que le loading est estimé de manière relativement précise dans les rééchantillonnages. S'il contribue fortement à la définition du facteur, cette précision renforce la confiance dans cette partie de l'interprétation.
+
+Un intervalle plus large montre que l'importance exacte du loading dépend davantage de l'échantillon. S'il s'agit d'une variable centrale pour nommer le facteur, cette incertitude mérite davantage d'attention que si la variable ne joue qu'un rôle secondaire.
+:::
+
+**Exercice 9.2.** Repérez dans le tableau ou le graphique un intervalle nettement asymétrique autour de son loading original.
+
+Pourquoi cette asymétrie n'indique-t-elle pas une erreur de calcul ? Que vous apprend-elle que ne montrerait pas un intervalle artificiellement construit comme $\hat\lambda \pm c$ ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 9.2
+
+Les intervalles percentile sont construits directement à partir des quantiles de la distribution bootstrap. Si cette distribution est asymétrique, ses quantiles le seront eux aussi autour de l'estimation originale.
+
+Cette asymétrie peut montrer, par exemple, qu'un loading diminue fortement dans certaines réplications mais dépasse rarement sa valeur originale. Un intervalle forcé à être symétrique masquerait précisément cette information.
+:::
+
+**Exercice 9.3.** Un loading de .48 possède un IC bootstrap à 95 % de $[-.03,\ .67]$. Un étudiant conclut : « le facteur est instable ».
+
+Expliquez pourquoi cette conclusion va au-delà de l'information réellement fournie par cet intervalle.
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 9.3
+
+L'intervalle concerne un **loading particulier**, pas l'ensemble du facteur. Il indique que le sens ou l'amplitude de cette association est relativement incertain dans les réplications.
+
+Pour juger la qualité du facteur, il faut aussi examiner les autres loadings qui le définissent, leurs intervalles, les communalités et la cohérence substantielle de l'ensemble.
+
+Le facteur peut donc demeurer clairement identifiable même si une variable particulière possède une estimation moins précise.
+:::
+
+**Exercice 9.4.** AnafacExp indique que 462 réplications sur 500 sont valides. Dans une autre solution, seulement 287 réplications sur 500 sont valides.
+
+Pourquoi cette différence mérite-t-elle d'être examinée, même si des intervalles peuvent techniquement être calculés dans les deux cas ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 9.4
+
+Une proportion élevée de réplications inadmissibles signifie que la solution factorielle est plus difficile à retrouver lorsque l'échantillon varie légèrement.
+
+Les intervalles calculés à partir des réplications valides demeurent informatifs, mais le faible taux de réussite constitue lui-même un indice de fragilité.
+
+Il faut alors réexaminer la solution : nombre de facteurs, communalités, facteurs faiblement définis, associations multiples et éventuels problèmes de convergence.
+:::
+
+**Exercice 9.5.** Utilisez les **Données simulées** d'AnafacExp. Comparez une condition comportant des loadings primaires élevés et peu de cross-loadings à une condition présentant des loadings plus faibles et davantage de cross-loadings.
+
+Avant de lancer le bootstrap, formulez une prédiction sur la largeur des intervalles. Vérifiez ensuite si les résultats vont dans le sens attendu et expliquez-les à partir de la structure factorielle obtenue.
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 9.5
+
+Une structure comportant des loadings primaires élevés et peu d'associations secondaires devrait généralement être plus facile à reproduire dans les rééchantillonnages. On s'attend donc à des intervalles relativement plus étroits.
+
+Lorsque les loadings sont faibles et que plusieurs variables sont liées à plusieurs facteurs, de petites fluctuations d'échantillonnage peuvent modifier davantage la solution. Les intervalles devraient alors avoir tendance à s'élargir et certaines associations peuvent devenir plus incertaines.
+
+L'intérêt de la simulation est précisément de permettre de voir cette relation entre **qualité de la structure** et **précision des estimations**.
+:::

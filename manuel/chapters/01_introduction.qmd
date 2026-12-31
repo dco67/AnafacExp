@@ -1,0 +1,502 @@
+# Introduction — ACP ou AFE ? {#sec-intro}
+
+```{r}
+#| label: setup
+#| include: false
+source("_setup.R")
+```
+
+::: {.callout-tip}
+## Objectifs d'apprentissage
+
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- Expliquer ce qu'est un construit latent et pourquoi on a recours à des indicateurs observables pour l'étudier
+- Distinguer ce que modélisent respectivement l'ACP et l'AFE
+- Expliquer la différence entre variance commune et variance unique
+- Choisir, selon la question de recherche posée, si une ACP ou une AFE est plus appropriée
+- Repérer, dans une matrice de corrélation, un premier indice de regroupement de variables
+:::
+
+::: {.callout-important}
+## Idée centrale
+
+L'ACP et l'AFE peuvent produire des résultats visuellement semblables, mais elles ne répondent pas à la même question. L'ACP **résume** la variance totale des variables observées en un plus petit nombre de composantes. L'AFE **distingue** la variance que les variables partagent (les facteurs communs) de celle qui leur est propre. Le choix entre les deux méthodes dépend donc d'abord de l'objectif de l'analyse, pas de la ressemblance apparente des résultats.
+:::
+
+::: {.callout-warning}
+## Pièges classiques
+
+- Traiter « composante » et « facteur » comme des synonymes interchangeables — ce sont deux objets mathématiquement différents
+- Conclure que l'ACP et l'AFE sont équivalentes parce qu'elles donnent souvent des résultats semblables en pratique
+- Croire qu'un regroupement visuel dans la matrice de corrélation suffit, à lui seul, à fixer le nombre de facteurs
+- Interpréter la direction « facteurs → variables » du modèle AFE comme une preuve de causalité
+:::
+
+## Le problème de la réduction de dimensionnalité
+
+En sciences humaines et sociales, plusieurs phénomènes importants ne sont pas directement observables. L'intelligence, la personnalité, l'anxiété ou la satisfaction au travail sont des **construits latents** : ils ne possèdent pas une unité de mesure directement accessible comme la taille ou le poids.
+
+Pour les étudier, on utilise plutôt un ensemble d'indicateurs observables : réponses à des items, scores à des tests, évaluations ou autres mesures susceptibles de refléter une ou plusieurs dimensions sous-jacentes.
+
+Lorsque plusieurs de ces indicateurs sont corrélés, une question devient alors centrale :
+
+> *Un nombre plus petit de dimensions permet-il de rendre compte de la structure observée parmi ces variables ?*
+
+L'analyse en composantes principales et l'analyse factorielle exploratoire permettent toutes deux d'étudier une structure multidimensionnelle. Elles répondent toutefois à des objectifs différents.
+
+## ACP et AFE — deux perspectives différentes
+
+L'**analyse en composantes principales (ACP)** et l'**analyse factorielle exploratoire (AFE)** peuvent produire des représentations qui se ressemblent, mais elles ne modélisent pas la même chose.
+
+```{r}
+#| label: fig-acp-afe
+#| echo: false
+#| fig-cap: "Deux perspectives sur un ensemble de variables : l'ACP construit des composantes à partir des variables observées, tandis que l'AFE représente les variables à l'aide de facteurs communs latents et d'une composante unique."
+#| fig-height: 4
+
+library(ggplot2)
+library(patchwork)
+
+df_acp <- data.frame(
+  x = c(1, 1, 1, 3, 3),
+  y = c(1, 2, 3, 1.5, 2.5),
+  label = c("X1", "X2", "X3", "C1", "C2"),
+  type = c("var", "var", "var", "comp", "comp")
+)
+
+arrows_acp <- data.frame(
+  x1 = c(1, 1, 1, 1, 1, 1),
+  y1 = c(1, 2, 3, 1, 2, 3),
+  x2 = c(3, 3, 3, 3, 3, 3),
+  y2 = c(1.5, 1.5, 1.5, 2.5, 2.5, 2.5)
+)
+
+p_acp <- ggplot() +
+  geom_segment(
+    data = arrows_acp,
+    aes(x = x1, y = y1, xend = x2, yend = y2),
+    arrow = arrow(length = unit(0.15, "cm")),
+    color = col_gris,
+    alpha = 0.5
+  ) +
+  geom_point(
+    data = df_acp,
+    aes(x = x, y = y, color = type),
+    size = 10
+  ) +
+  geom_text(
+    data = df_acp,
+    aes(x = x, y = y, label = label),
+    color = "white",
+    fontface = "bold",
+    size = 4.5
+  ) +
+  scale_color_manual(
+    values = c(
+      var = col_bleu,
+      comp = col_orange
+    )
+  ) +
+  labs(
+    title = "ACP",
+    subtitle = "Variables → Composantes"
+  ) +
+  theme_void() +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(
+      face = "bold",
+      size = 17,
+      hjust = 0.5
+    ),
+    plot.subtitle = element_text(
+      size = 14,
+      hjust = 0.5,
+      color = "#555"
+    )
+  )
+
+df_afe <- data.frame(
+  x = c(1, 1, 3, 3, 3),
+  y = c(1.5, 2.5, 1, 2, 3),
+  label = c("F1", "F2", "X1", "X2", "X3"),
+  type = c("fact", "fact", "var", "var", "var")
+)
+
+arrows_afe <- data.frame(
+  x1 = c(1, 1, 1, 1, 1, 1),
+  y1 = c(1.5, 1.5, 1.5, 2.5, 2.5, 2.5),
+  x2 = c(3, 3, 3, 3, 3, 3),
+  y2 = c(1, 2, 3, 1, 2, 3)
+)
+
+p_afe <- ggplot() +
+  geom_segment(
+    data = arrows_afe,
+    aes(x = x1, y = y1, xend = x2, yend = y2),
+    arrow = arrow(length = unit(0.15, "cm")),
+    color = col_gris,
+    alpha = 0.5
+  ) +
+  geom_point(
+    data = df_afe,
+    aes(x = x, y = y, color = type),
+    size = 10
+  ) +
+  geom_text(
+    data = df_afe,
+    aes(x = x, y = y, label = label),
+    color = "white",
+    fontface = "bold",
+    size = 4.5
+  ) +
+  scale_color_manual(
+    values = c(
+      var = col_bleu,
+      fact = col_violet
+    )
+  ) +
+  labs(
+    title = "AFE",
+    subtitle = "Facteurs communs → Variables"
+  ) +
+  theme_void() +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(
+      face = "bold",
+      size = 17,
+      hjust = 0.5
+    ),
+    plot.subtitle = element_text(
+      size = 14,
+      hjust = 0.5,
+      color = "#555"
+    )
+  )
+
+p_acp + p_afe
+```
+
+### Le modèle ACP
+
+En ACP, chaque composante $C_k$ est une **combinaison linéaire** des variables originales :
+
+$$
+C_k = w_{1k}X_1 + w_{2k}X_2 + \cdots + w_{pk}X_p
+$$
+
+Les poids $w_{ik}$ sont déterminés de manière à représenter le plus efficacement possible la variance présente dans les données. La première composante représente la plus grande quantité possible de variance, la deuxième représente la plus grande quantité de variance restante sous la contrainte d'être orthogonale à la première, et ainsi de suite.
+
+L'ACP constitue donc avant tout une méthode de **réduction dimensionnelle**. Elle permet de remplacer un ensemble parfois important de variables par un nombre plus petit de composantes synthétiques.
+
+Elle ne cherche pas à distinguer, pour chaque variable, une partie commune aux autres variables et une partie qui lui serait propre.
+
+::: {.callout-note icon=false}
+## 📘 Une propriété importante de l'ACP
+
+Avec $p$ composantes, l'ACP peut représenter 100 % de la variance des $p$ variables originales. Lorsqu'on ne conserve que $m < p$ composantes, on accepte volontairement de ne représenter qu'une partie de cette variance afin d'obtenir une description plus simple des données.
+
+La question devient donc : **combien de composantes faut-il conserver pour résumer suffisamment bien l'information ?**
+:::
+
+### Le modèle AFE
+
+En AFE, chaque variable $X_i$ est représentée comme la combinaison d'un ou de plusieurs **facteurs communs latents** et d'une composante qui lui est propre :
+
+$$
+X_i = \lambda_{i1}F_1 + \lambda_{i2}F_2 + \cdots + \lambda_{im}F_m + \varepsilon_i
+$$
+
+Les facteurs $F_j$ sont des dimensions latentes non observées qui permettent de rendre compte des corrélations entre les variables observées. Les coefficients $\lambda_{ij}$, appelés **loadings**, indiquent l'importance de l'association entre les variables et les facteurs.
+
+Le terme $\varepsilon_i$ représente ce qui demeure propre à la variable $i$ : sa variance spécifique et sa variance d'erreur.
+
+L'AFE cherche ainsi à comprendre **ce que les variables partagent**, plutôt qu'à représenter toute leur variance.
+
+Le modèle est formulé comme allant des facteurs vers les variables observées. Cette représentation ne signifie toutefois pas qu'une AFE démontre, à elle seule, que les facteurs sont les **causes** des réponses observées. Elle fournit un modèle de leur structure commune.
+
+::: {.callout-note icon=false}
+## 📘 Une propriété importante de l'AFE
+
+Pour une variable standardisée, la variance peut être décomposée en une partie commune et une partie unique :
+
+$$
+1 = h_i^2 + u_i^2
+$$
+
+où $h_i^2$ est la **communalité**, c'est-à-dire la part de variance représentée par les facteurs communs, et $u_i^2$ est l'**unicité**, c'est-à-dire la part propre à la variable.
+
+Cette distinction entre variance commune et variance unique est au cœur de l'AFE.
+:::
+
+## Quand utiliser l'ACP ? Quand utiliser l'AFE ?
+
+Le choix entre ACP et AFE dépend d'abord de la **question posée**.
+
+```{r}
+#| label: tbl-acp-afe
+#| tbl-cap: "ACP et AFE — deux objectifs différents"
+#| echo: false
+
+data.frame(
+  Critère = c(
+    "Objectif principal",
+    "Perspective",
+    "Traitement de la variance",
+    "Communalités",
+    "Dimensions obtenues",
+    "Interprétation",
+    "Usage typique",
+    "Lien avec l'AFC"
+  ),
+  ACP = c(
+    "Réduire la dimensionnalité",
+    "Combinaisons des variables observées",
+    "Ne sépare pas variance commune et variance unique",
+    "1 sur la diagonale de R",
+    "Composantes",
+    "Combinaisons linéaires",
+    "Réduction, scores, visualisation",
+    "Pas son objectif"
+  ),
+  AFE = c(
+    "Identifier une structure factorielle latente",
+    "Modèle à facteurs communs",
+    "Distingue variance commune et variance unique",
+    "Communalités estimées",
+    "Facteurs communs",
+    "Dimensions latentes",
+    "Structure d'échelles, construits latents",
+    "Prolongement naturel vers l'AFC"
+  )
+) |>
+  afe_kable()
+```
+
+::: {.callout-tip}
+## Question à se poser
+
+Si l'objectif est de **résumer un grand nombre de variables par quelques combinaisons synthétiques**, l'ACP est généralement adaptée.
+
+Si l'objectif est plutôt de **comprendre la structure commune des relations entre les variables et d'interpréter des dimensions latentes**, l'AFE correspond mieux à la question posée.
+
+Les deux méthodes peuvent produire des résultats qui se ressemblent visuellement, mais elles ne répondent pas à la même question.
+:::
+
+## Un exemple concret : le Big Five
+
+Le **Big Five Inventory (BFI)** illustre bien le type de problème auquel l'AFE peut répondre. Il comprend des items destinés à mesurer cinq grandes dimensions de la personnalité : le névrosisme, l'extraversion, l'ouverture, l'agréabilité et la conscienciosité.
+
+Si ces dimensions possèdent une réalité dans les réponses observées, les items associés à une même dimension devraient avoir tendance à présenter des corrélations plus fortes entre eux qu'avec les items associés aux autres dimensions.
+
+```{r}
+#| label: bfi-intro
+#| echo: false
+
+data(bfi, package = "psych")
+
+vars <- c(
+  paste0("N", 1:5),
+  paste0("E", 1:5),
+  paste0("O", 1:5),
+  paste0("A", 1:5),
+  paste0("C", 1:5)
+)
+
+bfi_items <- bfi[, vars]
+bfi_items <- bfi_items[
+  complete.cases(bfi_items),
+]
+
+cat(
+  sprintf(
+    "BFI : N = %d, p = %d items\n",
+    nrow(bfi_items),
+    ncol(bfi_items)
+  )
+)
+```
+
+La première chose à examiner est donc la **matrice de corrélation**.
+
+```{r}
+#| label: fig-bfi-corplot
+#| echo: false
+#| fig-cap: "Matrice de corrélation des 25 items du BFI. La structure des corrélations permet de rechercher des regroupements de variables susceptibles de refléter des dimensions communes."
+#| fig-height: 7
+
+R_bfi <- cor(
+  bfi_items,
+  use = "complete.obs"
+)
+
+corrplot::corrplot(
+  R_bfi,
+  method = "color",
+  type = "upper",
+  order = "original",
+  addrect = 5,
+  tl.cex = 1.0,
+  tl.col = "black",
+  col = corrplot::COL2(
+    "RdBu",
+    200
+  ),
+  addCoef.col = "black",
+  number.cex = 0.7,
+  diag = FALSE
+)
+```
+
+La matrice ne doit pas être lue cellule par cellule. Il faut plutôt rechercher une **organisation générale des corrélations** : certaines variables semblent-elles former des regroupements? Ces regroupements correspondent-ils à des dimensions que l'on peut interpréter?
+
+Une structure en blocs constitue un premier indice de dimensions communes, mais elle ne détermine pas à elle seule combien de facteurs devront être retenus. Cette décision nécessitera plusieurs examens complémentaires que nous développerons dans les prochains chapitres.
+
+::: {.callout-note icon=false}
+## 🖥️ Dans AnafacExp
+
+Sélectionnez **BFI — Big Five Inventory** dans **⚙️ Paramètres**, puis examinez la matrice de corrélation dans **📊 Données → Relations entre les variables** (@fig-bfi-corplot).
+
+Cherchez d'abord les regroupements de variables qui présentent des corrélations plus fortes entre elles qu'avec les autres variables. Cette première exploration permet de voir concrètement le type de structure que l'AFE cherchera ensuite à représenter. Dans la @fig-bfi-corplot, on peut aisément distinguer des groupes de variables corrélées formant des triangles au niveau de la diagonale principale: N1-N5, le groupe le plus évident, puis A1-A5, et C1-C4.
+
+Vous pourrez ensuite suivre le parcours de l'application pour examiner l'adéquation des données, comparer différentes propositions concernant le nombre de facteurs et finalement estimer et interpréter une solution factorielle.
+:::
+
+
+## Ce qu'il faut retenir
+
+L'ACP et l'AFE répondent toutes deux au problème général de la représentation d'un ensemble de variables par un nombre plus petit de dimensions, mais elles le font selon des logiques différentes.
+
+L'ACP cherche avant tout à **résumer efficacement la variance des variables observées**. Les composantes sont construites directement à partir de ces variables.
+
+L'AFE cherche plutôt à **représenter la variance commune et les corrélations entre les variables à l'aide de facteurs latents**. Elle distingue donc ce qui est partagé entre les variables de ce qui leur est propre.
+
+Cette différence conceptuelle aura des conséquences sur les méthodes d'estimation, les communalités, la variance représentée et l'interprétation des dimensions obtenues. Nous y reviendrons tout au long du manuel.
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est problématique | Ce qu'il faut faire à la place |
+|---|---|---|
+| Utiliser « composante » et « facteur » indifféremment | Les composantes résument toute la variance ; les facteurs ne représentent que la variance commune | Vérifier quel modèle a réellement été estimé avant de nommer les dimensions obtenues |
+| Choisir l'ACP ou l'AFE selon la méthode la plus familière ou la plus rapide à exécuter | Le choix a des conséquences interprétatives, pas seulement pratiques | Partir de la question de recherche : résumer (ACP) ou expliquer une structure commune (AFE) ? |
+| Décider du nombre de dimensions uniquement à partir des blocs visibles dans la matrice de corrélation | Une matrice peut suggérer une structure sans qu'elle soit statistiquement soutenue | Compléter cette première lecture par les critères présentés au chapitre 4 |
+| Présenter le modèle AFE comme une preuve que les facteurs causent les réponses observées | Le modèle décrit une structure statistique, pas un mécanisme causal démontré | Parler d'association ou de structure commune plutôt que de cause |
+
+## Quiz
+
+::: {.callout-note}
+## Question 1 (numérique)
+
+Avec 8 variables, combien de composantes principales faut-il extraire pour représenter 100 % de leur variance totale ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**8.** L'ACP peut toujours représenter 100 % de la variance de $p$ variables avec $p$ composantes ; c'est en n'en retenant que $m < p$ qu'on accepte de perdre une partie de l'information.
+:::
+
+::: {.callout-note}
+## Question 2 (vrai ou faux)
+
+Vrai ou faux : dans le modèle AFE, chaque variable observée est décomposée en une partie commune aux autres variables et une partie qui lui est propre.
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**Vrai.** C'est précisément la distinction entre communalité ($h_i^2$) et unicité ($u_i^2$), au cœur de l'AFE — voir $1 = h_i^2 + u_i^2$.
+:::
+
+::: {.callout-note}
+## Question 3 (diagnostic de scénario)
+
+Une équipe de recherche mesure 40 indicateurs économiques pour 150 pays et souhaite uniquement produire un score composite à utiliser comme variable de contrôle dans une régression subséquente. ACP ou AFE ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**ACP.** L'objectif est de résumer efficacement l'information dans un score synthétique, sans chercher à interpréter des facteurs latents ni à distinguer variance commune et variance unique. C'est exactement le type de situation pour laquelle l'ACP est adaptée.
+:::
+
+## Exercices
+
+**Exercice 1.1.** Pour chacune des situations suivantes, précisez si l'ACP ou l'AFE vous semble la plus appropriée. Justifiez votre choix en vous appuyant d'abord sur **l'objectif de l'analyse**.
+
+a) Vous disposez de 50 variables météorologiques et souhaitez créer trois indices synthétiques qui seront ensuite utilisés dans une régression.
+
+b) Vous développez un questionnaire de bien-être comportant 20 items et souhaitez examiner si les réponses peuvent être représentées par quatre dimensions latentes.
+
+c) Vous souhaitez représenter 200 pays dans un espace à deux dimensions à partir de 15 indicateurs économiques.
+
+d) Vous étudiez un test d'aptitudes cognitives et souhaitez déterminer si ses items reflètent des dimensions de vitesse, de raisonnement et de mémoire.
+
+**Exercice 1.2.** La matrice de corrélation suivante provient de six items :
+
+```{r}
+#| label: ex-cormat
+#| echo: false
+
+R_ex <- matrix(
+  c(
+    1.00, 0.65, 0.60, 0.15, 0.12, 0.18,
+    0.65, 1.00, 0.58, 0.14, 0.10, 0.16,
+    0.60, 0.58, 1.00, 0.12, 0.15, 0.13,
+    0.15, 0.14, 0.12, 1.00, 0.62, 0.58,
+    0.12, 0.10, 0.15, 0.62, 1.00, 0.64,
+    0.18, 0.16, 0.13, 0.58, 0.64, 1.00
+  ),
+  nrow = 6,
+  byrow = TRUE,
+  dimnames = list(
+    paste0("X", 1:6),
+    paste0("X", 1:6)
+  )
+)
+
+afe_kable(
+  round(
+    R_ex,
+    2
+  )
+)
+```
+
+a) Combien de dimensions semblent se dégager de cette matrice?
+
+b) Quels items semblent appartenir à chacune de ces dimensions?
+
+c) Quel profil général de loadings vous attendriez-vous à observer si une AFE à deux facteurs était estimée?
+
+d) Pourquoi cette inspection de la matrice ne suffit-elle pas, à elle seule, pour décider définitivement du nombre de facteurs?
+
+::: {.callout-caution collapse="true"}
+## Solution — Exercice 1.2
+
+Deux regroupements apparaissent assez clairement. Les variables X1, X2 et X3 sont fortement corrélées entre elles, tout comme X4, X5 et X6. Les corrélations entre les deux groupes sont beaucoup plus faibles.
+
+On peut donc anticiper une solution comportant **deux dimensions principales** : une première associée surtout à X1–X3 et une seconde associée surtout à X4–X6. Dans une solution factorielle simple, on s'attendrait à des loadings relativement élevés des trois premières variables sur un facteur et des trois dernières sur l'autre, avec des associations plus faibles avec le facteur opposé.
+
+Cette lecture demeure cependant exploratoire. Une matrice de corrélation peut suggérer une structure, mais le choix du nombre de facteurs doit également tenir compte de critères spécifiquement conçus pour cette décision et, ultimement, de l'interprétabilité de la solution obtenue.
+
+```{r}
+#| label: sol-ex12
+#| echo: false
+
+res_ex <- psych::fa(
+  R_ex,
+  nfactors = 2,
+  fm = "pa",
+  rotate = "varimax",
+  n.obs = 300
+)
+
+print(
+  res_ex$loadings,
+  cutoff = 0.30
+)
+```
+:::

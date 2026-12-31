@@ -1,0 +1,93 @@
+project:
+  type: book
+  output-dir: _book
+
+book:
+  sidebar:
+    header: "[🖥️ Ouvrir l’application](https://shiny.dcstats.org/AnafacExp/){.lien-app target=\"_blank\" style=\"display: inline-block; font-size: 1.05rem; font-weight: 600; line-height: 1.4; padding: .45rem .8rem; border-radius: .4rem; background: #0a58ca; color: #fff; text-decoration: none;\"}"
+  title: "Analyse Factorielle Exploratoire"
+  subtitle: "Théorie, application et pratique avec R — et l'application simAFE"
+  author: "Daniel Coulombe"
+  date: today
+  date-format: "MMMM YYYY"
+  downloads: [pdf, epub]
+  language: fr
+#  cover-image: cover.svg
+  chapters:
+    - index.qmd
+    - chapters/01_introduction.qmd
+    - chapters/02_modele_factoriel.qmd
+    - chapters/03_adequation.qmd
+    - chapters/04_nfacteurs.qmd
+    - chapters/05_extraction.qmd
+    - chapters/06_rotation.qmd
+    - chapters/07_interpretation.qmd
+    - chapters/08_fiabilite.qmd
+    - chapters/09_bootstrap.qmd
+    - chapters/10_acp_afe.qmd
+    - chapters/11_vers_afc.qmd
+    - chapters/12_applications.qmd
+    - chapters/13_synthese.qmd
+  appendices:
+    - chapters/14_appendice_math.qmd
+    - chapters/glossaire.qmd
+    - chapters/references.qmd
+
+format:
+  html:
+    theme:
+      light: flatly
+      dark: darkly
+    toc: true
+    toc-depth: 3
+    toc-title: "Contenu"
+    number-sections: true
+    number-depth: 3
+    code-fold: true
+    code-summary: "📋 Voir le code"
+    fig-align: center
+    fig-width: 7
+    fig-height: 5
+    highlight-style: github
+    lang: fr
+    link-external-newwindow: true
+  pdf:
+    lang: fr
+    documentclass: scrbook
+    papersize: letter
+    include-before-body: cover.tex
+    include-in-header:
+      text: |
+        \usepackage{eso-pic}
+    geometry:
+      - top=25mm
+      - bottom=25mm
+      - left=28mm
+      - right=28mm
+    toc: true
+    number-sections: true
+    colorlinks: true
+    fig-align: center
+  epub:
+    toc: true
+    number-sections: true
+    cover-image: cover.png
+    fig-align: center
+    fig-width: 5
+    fig-height: 3.5
+
+bibliography: references.bib
+biblio-style: apa
+csl: https://www.zotero.org/styles/apa
+
+execute:
+  echo: true
+  warning: false
+  message: false
+  freeze: auto
+  cache: false 
+
+knitr:
+  opts_chunk:
+    comment: ""
+    collapse: false

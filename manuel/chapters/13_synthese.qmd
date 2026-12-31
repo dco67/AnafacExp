@@ -1,0 +1,291 @@
+# Synthèse — conduire une AFE de façon raisonnée {#sec-synthese}
+
+```{r}
+#| label: setup
+#| include: false
+
+source("_setup.R")
+```
+
+::: {.callout-tip}
+## Objectifs d'apprentissage
+
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- Relier entre elles toutes les décisions de l'AFE étudiées dans les chapitres précédents en une démarche cohérente
+- Utiliser une liste de vérification pour juger si une analyse est prête à être conclue
+- Expliquer pourquoi la qualité d'une AFE ne se mesure ni au nombre de seuils franchis ni à la propreté du tableau de loadings
+- Situer la place de chaque section d'AnafacExp dans la démarche globale du manuel
+- Justifier chaque décision d'une analyse sans se limiter à invoquer une recommandation automatique du logiciel
+:::
+
+::: {.callout-important}
+## Idée centrale
+
+Une AFE est un raisonnement continu, pas une succession de tests indépendants à réussir. De l'évaluation de l'adéquation des données jusqu'à l'interprétation finale, aucune statistique ne tranche seule une question : l'adéquation, le nombre de facteurs, l'extraction, la rotation, l'interprétation, la fiabilité et l'incertitude s'articulent ensemble. Une solution convaincante est une solution dont les choix peuvent être expliqués, les facteurs interprétés, les limites reconnues, et dont les conclusions résistent raisonnablement à l'examen des diagnostics complémentaires.
+:::
+
+::: {.callout-warning}
+## Pièges classiques
+
+- Traiter chaque diagnostic comme un test indépendant à « réussir » plutôt que comme une étape d'un même raisonnement
+- Justifier un choix analytique par « c'est ce que le logiciel recommandait » plutôt que par un raisonnement explicite
+- Rechercher la solution la plus propre visuellement plutôt que la plus défendable compte tenu de l'ensemble des informations
+- Traiter la liste de vérification comme un algorithme rigide à suivre mécaniquement plutôt qu'un aide-mémoire
+- Omettre de rapporter les limites et ambiguïtés d'une solution dans la conclusion finale
+:::
+
+## Une démarche, pas une succession de tests
+
+Au fil de ce manuel, nous avons étudié séparément plusieurs éléments de l'analyse factorielle exploratoire. Dans une analyse réelle, ces éléments doivent cependant former un raisonnement continu.
+
+L'AFE commence par une question substantielle : **plusieurs variables observées semblent-elles partager une structure commune que l'on pourrait représenter par un nombre plus petit de dimensions ?**
+
+Les outils statistiques permettent ensuite d'examiner cette possibilité. Aucun d'eux ne fournit toutefois à lui seul la réponse finale.
+
+La démarche peut être résumée par les grandes étapes suivantes :
+
+1. comprendre les données et examiner leur structure de corrélation;
+2. évaluer si une analyse factorielle est raisonnablement justifiée;
+3. étudier plusieurs possibilités concernant le nombre de facteurs;
+4. estimer et tourner les solutions candidates;
+5. interpréter les loadings, communalités, corrélations entre facteurs et résidus;
+6. examiner la cohérence et l'incertitude des résultats;
+7. retenir une solution statistiquement défendable et substantiellement interprétable.
+
+Ces étapes forment une progression logique, mais elles ne constituent pas un algorithme rigide. Il est fréquent de revenir en arrière après avoir découvert qu'une solution comporte un facteur difficile à interpréter, une variable mal représentée ou plusieurs associations ambiguës.
+
+## Le parcours dans AnafacExp
+
+La structure d'AnafacExp reflète directement cette démarche.
+
+::: {.callout-note icon=false}
+## 🖥️ Du manuel à AnafacExp
+
+**Paramètres** permet de choisir ou de générer les données et de comprendre la situation analysée.
+
+**Données** permet d'examiner les variables et leurs relations.
+
+**🔍 Préliminaires** regroupe l'**Adéquation des données** (@fig-app-adequation) et le **Nombre de facteurs** (@fig-app-scree, @fig-app-parallele-map, @fig-app-ega).
+
+**Analyse** permet de choisir le nombre de facteurs, l'extraction et la rotation, puis d'examiner les loadings (@fig-app-loadings), communalités, corrélations entre facteurs, graphiques (@fig-app-graphique-loadings), résidus (@fig-app-residus), indices d'ajustement lorsque ML est utilisé (@fig-app-indices-ajustement) et interprétation (@fig-app-interpretation).
+
+**Fiabilité** examine alpha et oméga pour les groupes d'items définis par la solution (@fig-app-fiabilite).
+
+**Bootstrap** ajoute l'incertitude des loadings (@fig-app-bootstrap-tableau, @fig-app-bootstrap-graphique).
+
+**ACP vs AFE** permet de comprendre concrètement la différence entre réduction dimensionnelle et modèle factoriel commun (@fig-app-acp-vs-afe).
+
+**Rapport** documente la solution actuelle (@fig-app-rapport), et son sous-onglet **Reproduire l'analyse** permet de reproduire l'AFE dans différents logiciels statistiques (@fig-app-syntaxe-r).
+:::
+
+L'application et le manuel ne remplissent donc pas la même fonction. AnafacExp permet d'expérimenter et de voir immédiatement les conséquences d'une décision. Le manuel explique pourquoi cette décision est importante et comment interpréter ce qui en résulte.
+
+## Avant l'extraction : poser les bonnes questions
+
+L'examen préliminaire ne cherche pas à déterminer si les données « passent » ou « échouent » un test de factorisabilité.
+
+Bartlett permet de vérifier si la matrice de corrélation diffère suffisamment d'une matrice identité. Le KMO et les MSA renseignent sur l'organisation commune des corrélations et des corrélations partielles. Le déterminant attire l'attention sur une éventuelle redondance excessive.
+
+Ces indices sont utiles parce qu'ils répondent à des questions différentes. Leur intérêt réside dans leur **convergence**, non dans la recherche d'un seuil unique donnant l'autorisation de poursuivre.
+
+## Le nombre de facteurs : accepter l'incertitude
+
+Le choix du nombre de facteurs est probablement la décision la plus importante de l'AFE.
+
+Kaiser, le scree plot, l'analyse parallèle, MAP et EGA peuvent produire des suggestions différentes parce qu'ils n'examinent pas exactement la même propriété des données.
+
+Cette divergence ne doit pas être supprimée artificiellement par un vote. Elle permet plutôt de définir un ensemble de solutions plausibles.
+
+Si quatre, cinq et six facteurs demeurent raisonnablement possibles, l'analyse doit se poursuivre en comparant ces solutions. Il faut examiner ce qu'un facteur supplémentaire apporte, ce qui disparaît lorsqu'on en retire un et si les dimensions obtenues peuvent réellement être interprétées.
+
+::: {.callout-important}
+## Le critère final n'est pas le consensus numérique
+
+Les critères statistiques indiquent **quelles solutions examiner**.
+
+Les loadings, les communalités, les résidus, la stabilité et surtout le sens des facteurs permettent ensuite de décider **quelle solution retenir**.
+
+L'interprétabilité substantielle fait partie du choix du nombre de facteurs; elle n'est pas une décoration ajoutée à la fin.
+:::
+
+## Extraction et rotation : deux choix distincts
+
+La méthode d'extraction détermine comment la structure factorielle est estimée. AnafacExp permet notamment d'utiliser Principal Axis, Maximum Likelihood, ULS ou WLS.
+
+Maximum Likelihood possède l'avantage particulier de rendre disponibles les indices d'ajustement présentés dans l'application. Cela ne signifie pas que ML soit automatiquement préférable dans toutes les situations.
+
+La rotation intervient ensuite. Une rotation orthogonale contraint les facteurs à être non corrélés, tandis qu'une rotation oblique permet leurs relations.
+
+Le choix doit être guidé par la nature des construits et par le comportement des solutions. Dans plusieurs domaines des sciences humaines, il est raisonnable de commencer par permettre aux facteurs de corréler puis d'examiner ce que montrent effectivement les données.
+
+## Interpréter la solution
+
+Une matrice de loadings ne s'interprète pas en appliquant successivement des seuils.
+
+Un seuil d'affichage permet de faire ressortir les associations principales, mais une valeur située juste en dessous ne cesse pas d'exister. Il est donc parfois utile de modifier le seuil dans AnafacExp afin de regarder alternativement la structure principale et les associations secondaires.
+
+Pour chaque facteur, il faut considérer l'ensemble des variables qui contribuent à son interprétation. Les signes des loadings, les variables présentant des associations avec plusieurs facteurs et les communalités complètent cette lecture.
+
+Un facteur convaincant doit pouvoir recevoir un sens à partir du **contenu de plusieurs variables**, plutôt qu'à partir d'un seul loading élevé.
+
+## Une variable ambiguë n'est pas automatiquement une mauvaise variable
+
+Une variable présentant un cross-loading peut être mal formulée ou difficile à représenter, mais elle peut aussi refléter réellement plusieurs dimensions du phénomène étudié.
+
+De même, une communalité relativement faible indique qu'une variable est moins bien représentée par la solution actuelle. Elle ne constitue pas à elle seule une instruction de suppression.
+
+Avant de retirer une variable, il faut examiner ce que sa suppression ferait au contenu du construit, à la solution factorielle et à l'interprétation de l'échelle.
+
+L'objectif n'est pas d'obtenir le tableau le plus propre possible, mais la représentation la plus défendable de la structure des données.
+
+## Fiabilité après structure
+
+Alpha et oméga deviennent réellement utiles lorsque les groupes d'items possèdent déjà une interprétation factorielle cohérente.
+
+Un alpha élevé ne démontre ni l'unidimensionnalité ni la validité. L'oméga ne remplace pas davantage l'examen de la structure.
+
+Dans AnafacExp, les groupes utilisés dans l'onglet **Fiabilité** dépendent des loadings et du seuil sélectionné. Cette dépendance rappelle que la fiabilité n'est pas une propriété indépendante de la solution factorielle qui l'a précédée.
+
+La question appropriée est donc moins :
+
+> *Le coefficient dépasse-t-il une valeur particulière ?*
+
+que :
+
+> *La cohérence obtenue est-elle raisonnable compte tenu de la structure, du nombre d'items et de l'utilisation prévue du score ?*
+
+## L'incertitude fait partie de la conclusion
+
+Le bootstrap ajoute une information que la matrice de loadings seule ne peut fournir : **dans quelle mesure les estimations changent-elles lorsque l'échantillon varie ?**
+
+Un intervalle étroit indique une estimation relativement précise. Un intervalle large indique davantage d'incertitude. Un intervalle qui traverse zéro mérite une attention particulière, mais ne transforme pas automatiquement tout le facteur en facteur « instable ».
+
+Les intervalles peuvent également être asymétriques. Cette asymétrie est une propriété possible de la distribution bootstrap et ne doit pas être corrigée artificiellement.
+
+Le nombre de réplications valides mérite lui aussi d'être considéré : une solution que l'on parvient difficilement à retrouver dans les rééchantillonnages demande davantage de prudence.
+
+## ACP ou AFE ?
+
+L'ACP et l'AFE peuvent parfois produire des résultats très semblables, particulièrement lorsque la structure commune est forte.
+
+Elles n'en répondent pas moins à des questions différentes.
+
+L'ACP construit des composantes qui résument efficacement la variance totale des variables. L'AFE estime des facteurs communs afin de représenter leurs relations partagées tout en distinguant la variance unique.
+
+Le choix entre elles ne devrait donc pas dépendre de la méthode qui produit les plus beaux loadings, mais de la question de recherche.
+
+## Quand l'AFE est terminée
+
+Une AFE est suffisamment avancée lorsque l'on peut répondre clairement à plusieurs questions.
+
+**Pourquoi cette analyse était-elle pertinente ?**  
+La structure des variables permet-elle raisonnablement d'envisager des facteurs communs ?
+
+**Pourquoi ce nombre de facteurs ?**  
+Quelles solutions ont été considérées et qu'apporte la solution retenue ?
+
+**Pourquoi cette méthode d'extraction et cette rotation ?**  
+Ces choix sont-ils cohérents avec les données et avec la nature des dimensions étudiées ?
+
+**Que représentent les facteurs ?**  
+Quels groupes de variables permettent réellement de leur donner un sens ?
+
+**Où se trouvent les limites de la solution ?**  
+Certaines variables sont-elles faiblement représentées, ambiguës ou incertaines ?
+
+**Les conclusions résistent-elles raisonnablement aux diagnostics complémentaires ?**  
+Fiabilité, résidus et bootstrap racontent-ils une histoire compatible avec l'interprétation principale ?
+
+Si ces questions peuvent recevoir des réponses argumentées, l'analyse devient beaucoup plus qu'un ensemble de sorties statistiques : elle constitue une **interprétation défendable des données**.
+
+## Une liste de vérification
+
+Avant de rédiger votre conclusion, vérifiez les éléments suivants :
+
+- la matrice de corrélation a été examinée;
+- l'adéquation a été étudiée avec plusieurs informations complémentaires;
+- le nombre de facteurs n'a pas été choisi à partir d'une seule règle;
+- les solutions voisines ont été examinées lorsque nécessaire;
+- la méthode d'extraction est explicitement justifiée;
+- le choix entre rotation orthogonale et oblique est compréhensible;
+- les facteurs sont interprétés à partir de plusieurs variables;
+- les communalités et associations multiples ont été examinées;
+- les corrélations entre facteurs ont été considérées lorsque la rotation est oblique;
+- les résidus ont été utilisés pour repérer les relations moins bien reproduites;
+- la fiabilité ne remplace pas l'analyse factorielle;
+- le bootstrap est interprété comme mesure d'incertitude;
+- les limites et ambiguïtés de la solution sont rapportées;
+- la conclusion substantive correspond réellement aux résultats.
+
+Cette liste n'est pas un nouvel algorithme. Elle sert simplement à éviter qu'une étape importante du raisonnement soit oubliée.
+
+## Ce qu'il faut retenir
+
+L'analyse factorielle exploratoire cherche à représenter la structure commune d'un ensemble de variables par un nombre plus petit de dimensions latentes.
+
+Elle exige plusieurs décisions parce que cette structure n'est pas directement observable. Les diagnostics statistiques permettent d'encadrer ces décisions, mais aucun n'élimine la nécessité d'interpréter.
+
+La qualité d'une AFE ne se mesure donc pas au nombre de seuils franchis ni à la propreté d'un tableau de loadings.
+
+Une solution convaincante est une solution dont **les choix peuvent être expliqués, les facteurs peuvent être interprétés, les limites peuvent être reconnues et les principales conclusions résistent raisonnablement à l'examen des données**.
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est problématique | Ce qu'il faut faire à la place |
+|---|---|---|
+| Traiter chaque diagnostic comme un test indépendant à « réussir » | L'AFE est un raisonnement continu, pas une succession de tests isolés | Chercher la convergence entre indices plutôt qu'un seuil unique à chaque étape |
+| Justifier une décision par « le logiciel l'a recommandé » | Ne constitue pas une justification analytique | Être capable d'expliquer chaque choix à partir des données et de l'objectif |
+| Rechercher le tableau de loadings le plus propre | La propreté visuelle n'est pas un critère de qualité en soi | Privilégier la représentation la plus défendable, même si elle est moins nette |
+| Traiter la liste de vérification comme un algorithme rigide | Elle sert d'aide-mémoire, pas de procédure mécanique | L'utiliser pour repérer les étapes oubliées, pas pour remplacer le jugement |
+| Omettre les limites d'une solution dans la conclusion | Une conclusion honnête reconnaît l'incertitude et les ambiguïtés restantes | Rapporter explicitement ce qui demeure incertain ou ambigu |
+
+## Quiz
+
+::: {.callout-note}
+## Question 1 (numérique)
+
+Selon la démarche résumée en ouverture de ce chapitre, combien de grandes étapes structurent une AFE, de la compréhension des données à la solution retenue ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**7.** De la compréhension des corrélations jusqu'à la solution retenue — mais ces étapes forment une progression logique, pas un algorithme rigide : il est normal d'y revenir en arrière.
+:::
+
+::: {.callout-note}
+## Question 2 (vrai ou faux)
+
+Vrai ou faux : une AFE est terminée dès qu'un ensemble d'indices statistiques dépasse les seuils usuels rapportés dans la littérature.
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**Faux.** Une AFE est suffisamment avancée lorsqu'on peut répondre de façon argumentée à des questions substantielles — pourquoi cette analyse, pourquoi ce nombre de facteurs, que représentent les facteurs, où sont les limites — pas simplement lorsque des seuils numériques sont franchis.
+:::
+
+::: {.callout-note}
+## Question 3 (diagnostic de scénario)
+
+Un étudiant justifie son choix de rotation oblimin en écrivant : « c'est l'option qu'AnafacExp propose par défaut ». Que lui répondez-vous à la lumière de ce chapitre ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+Ce n'est pas une justification suffisante. Il devrait plutôt expliquer pourquoi une rotation oblique est cohérente avec son domaine d'étude — c'est-à-dire pourquoi il est substantiellement plausible que ses facteurs soient corrélés — puis vérifier ce que montre effectivement la matrice $\boldsymbol{\Phi}$ obtenue. Invoquer un réglage par défaut du logiciel équivaut à dire « le logiciel l'a recommandé », exactement l'écueil que ce chapitre met en garde.
+:::
+
+::: {.callout-tip icon=false}
+## 🖥️ Dernier parcours dans AnafacExp
+
+Choisissez maintenant un jeu de données que vous n'avez pas encore analysé.
+
+Effectuez l'analyse complète sans suivre une recette prédéterminée. Utilisez AnafacExp pour comparer les possibilités, puis générez le **Rapport** lorsque votre solution vous paraît défendable.
+
+Enfin, ouvrez **Reproduire l'analyse** et observez comment la même analyse pourrait être reproduite dans votre environnement statistique habituel.
+
+Si vous pouvez expliquer chacune de vos décisions sans vous contenter de dire « le logiciel l'a recommandé », l'objectif principal de ce manuel est atteint.
+:::

@@ -1,0 +1,10 @@
+---
+title: "Références"
+nocite: |
+  @*
+---
+
+Les références ci-dessous regroupent les principaux ouvrages et articles utilisés pour les notions de régression de Poisson, de surdispersion, de régression binomiale négative et de modèles avec inflation de zéros présentées dans ce manuel.
+
+::: {#refs}
+:::

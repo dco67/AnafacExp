@@ -1,0 +1,988 @@
+---
+title: "Analyse Factorielle Exploratoire — Rapport"
+date: "`r format(Sys.Date(), '%d %B %Y')`"
+output:
+  html_document:
+    theme: flatly
+    toc: true
+    toc_float: true
+    number_sections: true
+    fig_width: 8
+    fig_height: 5
+params:
+  res:        NULL
+  df:         NULL
+  method:     "pa"
+  rotation:   "oblimin"
+  nfact:      2
+  seuil:      0.30
+  source_nom: ""
+  source_ref: ""
+  boot_res:   NULL
+---
+
+```{r setup, include=FALSE}
+try(graphics.off(), silent = TRUE)
+
+knitr::opts_chunk$set(
+  echo = FALSE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center",
+  dev = "png"
+)
+
+library(psych)
+library(ggplot2)
+library(kableExtra)
+library(corrplot)
+library(EGAnet)
+
+res        <- params$res
+df         <- params$df
+method     <- params$method
+rotation   <- params$rotation
+nfact      <- params$nfact
+seuil      <- params$seuil
+source_nom <- params$source_nom
+source_ref <- params$source_ref
+boot_obj   <- params$boot_res
+
+est_pca <- method == "pca"
+est_ml  <- method == "ml"
+
+theme_rp <- function() {
+  theme_minimal(base_size = 15) +
+    theme(
+      plot.title = element_text(
+        face = "bold",
+        size = 17
+      ),
+      axis.title = element_text(
+        size = 15
+      ),
+      axis.text = element_text(
+        size = 13
+      ),
+      legend.title = element_text(
+        size = 14
+      ),
+      legend.text = element_text(
+        size = 13
+      ),
+      panel.grid.minor = element_blank()
+    )
+}
+```
+
+# Source des données
+
+**Jeu de données :** `r source_nom`
+
+# Source des données
+
+**Jeu de données :** `r source_nom`
+**Référence :** `r source_ref`
+**Dimensions :** `r nrow(df)` observations × `r ncol(df)` variables
+**Méthode :** `r if(est_pca) "ACP" else paste0("AFE — ", toupper(method), " / ", rotation)`
+**Facteurs retenus :** `r nfact` | **Seuil loadings :** `r seuil`
+
+# Adéquation des données
+
+```{r adequation}
+R      <- cor(df, use = "complete.obs")
+kmo_r  <- psych::KMO(R)
+bart_r <- psych::cortest.bartlett(R, n = nrow(df))
+det_r  <- det(R)
+
+kmo_val <- round(kmo_r$MSA, 3)
+bart_p  <- bart_r$p.value
+
+p_fmt <- ifelse(
+  bart_p < .001,
+  "< .001",
+  paste0("= ", round(bart_p, 3))
+)
+
+data.frame(
+  Indice = c(
+    "KMO global",
+    "Test de Bartlett",
+    "Déterminant"
+  ),
+  Valeur = c(
+    kmo_val,
+    sprintf(
+      "χ²(%d) = %.2f, p %s",
+      bart_r$df,
+      bart_r$chisq,
+      p_fmt
+    ),
+    format(
+      round(det_r, 6),
+      scientific = TRUE
+    )
+  )
+) |>
+  kable(
+    col.names = c("Indice", "Résultat"),
+    align = c("l", "r")
+  ) |>
+  kable_styling(
+    bootstrap_options = c("striped", "condensed"),
+    full_width = FALSE
+  )
+```
+
+```{r msa}
+msa_df <- data.frame(
+  Variable = names(kmo_r$MSAi),
+  MSA = round(kmo_r$MSAi, 3)
+)
+
+kable(
+  msa_df,
+  row.names = FALSE,
+  caption = "MSA par variable"
+) |>
+  kable_styling(
+    bootstrap_options = c("striped", "condensed"),
+    full_width = FALSE
+  )
+```
+
+Le KMO global renseigne sur la mesure dans laquelle les corrélations entre les variables peuvent être représentées par une structure factorielle commune. Les MSA permettent d'examiner cette adéquation variable par variable. Des valeurs élevées sont généralement plus favorables à l'analyse factorielle, tandis que des valeurs faibles invitent à examiner plus attentivement les variables concernées.
+
+Le test de Bartlett vérifie si la matrice de corrélation diffère suffisamment d'une matrice identité pour justifier l'étude de relations communes entre les variables. Ces indices constituent des éléments du diagnostic préliminaire : ils doivent être considérés ensemble plutôt que transformés en verdict automatique.
+
+# Matrice de corrélation
+
+```{r corrplot, fig.height=6}
+p    <- ncol(R)
+ncex <- ifelse(p<=10, 0.90, ifelse(p<=20, 0.75, 0.55))
+lcex <- ifelse(p<=10, 0.95, ifelse(p<=20, 0.80, 0.65))
+corrplot::corrplot(R, method="color", type="upper",
+                   order="hclust", addrect=nfact,
+                   tl.cex=lcex, tl.col="black",
+                   col=corrplot::COL2("RdBu",200),
+                   addCoef.col="black", number.cex=ncex, diag=FALSE)
+```
+
+# Détermination du nombre de facteurs
+
+```{r scree, fig.height=4}
+vp    <- eigen(R)$values
+df_vp <- data.frame(F=seq_along(vp), VP=vp)
+kaiser <- sum(vp > 1)
+
+ggplot(df_vp, aes(x=F, y=VP)) +
+  geom_line(color="#185fa5", linewidth=1) +
+  geom_point(size=3, color="#185fa5") +
+  geom_hline(yintercept=1, linetype="dashed", color="#c0392b", linewidth=0.8) +
+  annotate("text", x=max(df_vp$F)*.85, y=1.12,
+           label=paste0("Kaiser : ",kaiser," facteurs"),
+           color="#c0392b", size=3.5) +
+  scale_x_continuous(breaks=seq_along(vp)) +
+  labs(title="Scree plot", x="Facteur", y="Valeur propre") + theme_rp()
+```
+
+```{r vp-table}
+df_vp2 <- data.frame(
+  Facteur    = paste0("F", seq_along(vp)),
+  VP         = round(vp, 4),
+  `% Var`    = round(vp/sum(vp)*100, 1),
+  `% Cumulé` = round(cumsum(vp)/sum(vp)*100, 1),
+  check.names=FALSE
+)
+kable(df_vp2, row.names=FALSE,
+      caption="Valeurs propres") |>
+  kable_styling(bootstrap_options=c("striped","condensed"), full_width=FALSE)
+```
+
+## Analyse parallèle
+
+```{r parallel, fig.height=4}
+pa <- tryCatch(
+  psych::fa.parallel(df, n.iter=100, plot=FALSE, fm="pa", fa="fa"),
+  error=function(e) NULL)
+
+if (!is.null(pa)) {
+  n_pa <- length(pa$fa.values)
+  df_pa <- data.frame(
+    F    = rep(seq_len(n_pa), 2),
+    VP   = c(pa$fa.values[1:n_pa], pa$fa.sim[1:n_pa]),
+    Type = rep(c("Observées","Aléatoires (95e pc)"), each=n_pa)
+  )
+  ggplot(df_pa, aes(x=F, y=VP, color=Type, linetype=Type)) +
+    geom_line(linewidth=1) + geom_point(size=3) +
+    geom_hline(yintercept=0, linetype="dotted", color="#888") +
+    scale_color_manual(values=c("Observées"="#185fa5","Aléatoires (95e pc)"="#c0392b")) +
+    scale_x_continuous(breaks=seq_len(n_pa)) +
+    labs(title=paste0("Analyse parallèle — ", pa$nfact, " facteur(s) suggéré(s)"),
+         x="Facteur", y="Valeur propre", color=NULL, linetype=NULL) +
+    theme_rp()
+}
+```
+
+## EGA (Exploratory Graph Analysis)
+
+```{r ega, fig.height=5}
+res_ega <- tryCatch(
+  EGAnet::EGA(df, model="glasso", plot.EGA=FALSE),
+  error=function(e) NULL)
+
+if (!is.null(res_ega)) {
+  n_ega <- length(unique(res_ega$wc))
+  cat(sprintf("EGA détecte **%d dimension(s)**\n\n", n_ega))
+  for (d in seq_len(n_ega)) {
+    items <- names(res_ega$wc)[res_ega$wc == d]
+    cat(sprintf("- Dim.%d : %s\n", d, paste(items, collapse=", ")))
+  }
+  plot(res_ega)
+} else {
+  cat("EGA non disponible.")
+}
+```
+
+## Synthèse des critères
+
+```{r synthese-criteres}
+map_n <- tryCatch({
+  vss_r <- psych::vss(
+    R,
+    n = min(ncol(df) - 1, 8),
+    rotate = "varimax",
+    fm = "pa",
+    plot = FALSE
+  )
+  which.min(vss_r$map)
+}, error = function(e) NA)
+
+df_crit <- data.frame(
+  Critère = c(
+    "Kaiser (VP > 1)",
+    "Analyse parallèle",
+    "Test MAP",
+    "EGA"
+  ),
+  `Nombre suggéré` = c(
+    kaiser,
+    if (!is.null(pa)) pa$nfact else NA,
+    map_n,
+    if (!is.null(res_ega)) {
+      length(unique(res_ega$wc))
+    } else {
+      NA
+    }
+  ),
+  check.names = FALSE
+)
+
+kable(
+  df_crit,
+  row.names = FALSE,
+  caption = "Comparaison des critères de sélection du nombre de facteurs"
+) |>
+  kable_styling(
+    bootstrap_options = c("striped", "condensed"),
+    full_width = FALSE
+  )
+```
+
+Les différentes méthodes ne répondent pas exactement au même critère et peuvent donc suggérer des nombres de facteurs différents. L'analyse parallèle et le test MAP fournissent des repères particulièrement utiles, tandis que le critère de Kaiser et l'EGA apportent des informations complémentaires sur la structure des données.
+
+Le choix final ne doit toutefois pas résulter d'un vote mécanique entre les méthodes. Il faut également examiner les solutions voisines et retenir une structure suffisamment simple, statistiquement défendable et surtout **substantiellement interprétable**. Une solution dont les facteurs ne peuvent pas recevoir une interprétation cohérente ne devient pas préférable simplement parce qu'un critère statistique l'a suggérée.
+
+# Résultats de l'analyse
+
+## Loadings
+
+```{r loadings}
+if (!is.null(res)) {
+  lam <- round(as.data.frame(unclass(res$loadings)), 3)
+  lam_disp <- lam
+  lam_disp[abs(lam_disp) < seuil] <- NA
+  kable(lam_disp, na.string="·",
+        caption=paste0("Loadings (valeurs < ", seuil, " masquées)")) |>
+    kable_styling(bootstrap_options=c("striped","condensed"), full_width=FALSE)
+} else cat("*Analyse non lancée.*")
+```
+
+## Communalités
+
+```{r communalites}
+if (!is.null(res)) {
+  lbl <- ifelse(est_pca, "h² (ACP)", "h² (AFE)")
+  df_h2 <- data.frame(
+    Variable = names(res$communality),
+    h2       = round(res$communality, 3),
+    u2       = round(res$uniquenesses, 3),
+    check.names=FALSE
+  )
+  names(df_h2)[2:3] <- c(lbl, ifelse(est_pca,"Résiduelle","u² (Unicité)"))
+  kable(df_h2, row.names=FALSE, caption="Communalités") |>
+    kable_styling(bootstrap_options=c("striped","condensed"), full_width=FALSE)
+}
+```
+
+## Variance représentée
+
+```{r variance}
+if (!is.null(res)) {
+  va <- round(
+    as.data.frame(res$Vaccounted),
+    3
+  )
+
+  titre_variance <- if (est_pca) {
+    "Variance expliquée par les composantes"
+  } else {
+    "Variance représentée par les facteurs communs"
+  }
+
+  kable(
+    va,
+    caption = titre_variance
+  ) |>
+    kable_styling(
+      bootstrap_options = c("striped", "condensed"),
+      full_width = FALSE
+    )
+}
+```
+
+En ACP, les composantes sont construites pour représenter la variance totale des variables observées. En AFE, l'objectif est différent : les facteurs cherchent à rendre compte de la variance commune partagée entre les variables. Les pourcentages présentés doivent donc être interprétés dans le contexte de la méthode utilisée.
+
+## Graphique des loadings
+
+```{r plot-loadings, fig.height=5}
+if (!is.null(res)) {
+  lam_full <- as.data.frame(unclass(res$loadings))
+  if (ncol(lam_full) >= 2) {
+    pct_x <- round(res$Vaccounted[2,1]*100, 1)
+    pct_y <- round(res$Vaccounted[2,2]*100, 1)
+    df_pl <- data.frame(Variable=rownames(lam_full), F1=lam_full[,1], F2=lam_full[,2])
+    ggplot(df_pl, aes(x=F1, y=F2, label=Variable)) +
+      geom_hline(yintercept=0, linetype="dashed", color="#aaa") +
+      geom_vline(xintercept=0, linetype="dashed", color="#aaa") +
+      geom_point(size=3, color="#8e44ad", alpha=0.85) +
+      ggrepel::geom_text_repel(size=4.5, max.overlaps=20) +
+      xlim(-1,1) + ylim(-1,1) +
+      labs(title="Graphique des loadings — F1 × F2",
+           x=paste0("F1 (",pct_x,"%)"), y=paste0("F2 (",pct_y,"%)")) +
+      theme_rp()
+  }
+}
+```
+
+```{r phi-check, include=FALSE}
+show_phi <- !is.null(res) && isTRUE(method != "pca") &&
+            !is.null(res$Phi) && is.matrix(res$Phi)
+```
+
+```{r phi-title, results='asis', eval=show_phi}
+cat("## Corrélations entre facteurs\n\n")
+```
+
+```{r phi-table, eval=show_phi}
+kable(round(as.data.frame(res$Phi), 3),
+      caption="Matrice Phi — corrélations inter-facteurs") |>
+  kable_styling(bootstrap_options=c("striped","condensed"), full_width=FALSE)
+```
+
+```{r ml-check, include=FALSE}
+show_ml <- !is.null(res) && isTRUE(method == "ml") &&
+           length(res$RMSEA) >= 1 && !is.na(res$RMSEA[1])
+```
+
+```{r ml-title, results='asis', eval=show_ml}
+cat("## Indices d'ajustement (ML)\n\n")
+```
+
+```{r ml-table, eval=show_ml}
+rmsea <- res$RMSEA
+
+idx <- data.frame(
+  Indice = c(
+    "RMSEA",
+    "IC 90 % RMSEA",
+    "CFI",
+    "TLI",
+    "χ²",
+    "df",
+    "p-value",
+    "BIC"
+  ),
+  Valeur = c(
+    round(rmsea[1], 3),
+    paste0(
+      "[",
+      round(rmsea[2], 3),
+      ", ",
+      round(rmsea[3], 3),
+      "]"
+    ),
+    round(res$CFI, 3),
+    round(res$TLI, 3),
+    round(res$STATISTIC, 2),
+    res$dof,
+    ifelse(
+      res$PVAL < .001,
+      "< .001",
+      round(res$PVAL, 3)
+    ),
+    round(res$BIC, 1)
+  )
+)
+
+kable(
+  idx,
+  row.names = FALSE,
+  caption = "Indices d'ajustement — estimation ML"
+) |>
+  kable_styling(
+    bootstrap_options = c("striped", "condensed"),
+    full_width = FALSE
+  )
+```
+
+Les indices d'ajustement sont disponibles ici parce que la solution a été estimée par **maximum de vraisemblance (ML)**. Ils ne sont donc pas présentés pour toutes les méthodes d'extraction offertes dans l'application.
+
+Le RMSEA, le CFI et le TLI fournissent des perspectives complémentaires sur l'ajustement de la solution factorielle. Les seuils souvent proposés dans la littérature constituent des **repères** plutôt que des frontières absolues. Le test du $\chi^2$ évalue l'ajustement exact et peut devenir très sensible lorsque l'échantillon est grand. Le BIC est surtout utile pour comparer des solutions estimées sur les mêmes données : à conditions comparables, une valeur plus faible favorise généralement la solution correspondante.
+
+Ces indices doivent être examinés conjointement avec les loadings, les communalités, les résidus et surtout l'interprétabilité de la solution. Aucun indice isolé ne suffit à déterminer qu'une structure factorielle est « bonne » ou « mauvaise ».
+
+
+## Résidus de corrélation
+
+Les résidus comparent les corrélations observées aux corrélations reproduites par la solution retenue. Une valeur proche de zéro indique que la relation entre deux variables est bien reproduite; une valeur absolue plus élevée signale une relation moins bien représentée par la solution factorielle.
+
+```{r residus-calc, include=FALSE}
+R_obs <- cor(
+  df,
+  use = "pairwise.complete.obs"
+)
+
+lam_resid <- as.matrix(
+  unclass(res$loadings)
+)
+
+if (
+  !est_pca &&
+  !is.null(res$Phi) &&
+  is.matrix(res$Phi)
+) {
+  R_rep <- lam_resid %*%
+    res$Phi %*%
+    t(lam_resid)
+} else {
+  R_rep <- lam_resid %*%
+    t(lam_resid)
+}
+
+raw_resid <- R_obs - R_rep
+
+diag(raw_resid) <- 0
+```
+
+```{r residus-plot, fig.height=6}
+corrplot::corrplot(
+  raw_resid,
+  method = "color",
+  type = "full",
+  addCoef.col = "black",
+  number.cex = 0.9,
+  tl.col = "black",
+  tl.cex = 1.0,
+  tl.srt = 45,
+  col = colorRampPalette(
+    c(
+      "#2166ac",
+      "#f7f7f7",
+      "#b2182b"
+    )
+  )(200),
+  is.corr = FALSE,
+  cl.pos = "r",
+  title = "Résidus de corrélation",
+  mar = c(0, 0, 2, 0)
+)
+```
+
+```{r residus-table, results='asis'}
+idx_resid <- which(
+  upper.tri(raw_resid),
+  arr.ind = TRUE
+)
+
+if (nrow(idx_resid) > 0) {
+
+  paires <- data.frame(
+    Variable1 = rownames(raw_resid)[
+      idx_resid[, 1]
+    ],
+    Variable2 = colnames(raw_resid)[
+      idx_resid[, 2]
+    ],
+    Résidu = round(
+      raw_resid[idx_resid],
+      3
+    ),
+    check.names = FALSE
+  )
+
+  paires <- paires[
+    order(
+      -abs(paires$Résidu)
+    ),
+    ,
+    drop = FALSE
+  ]
+
+  n_aff <- min(
+    10,
+    nrow(paires)
+  )
+
+  paires_aff <- paires[
+    seq_len(n_aff),
+    ,
+    drop = FALSE
+  ]
+
+  kable(
+    paires_aff,
+    row.names = FALSE,
+    caption = paste0(
+      "Les ",
+      n_aff,
+      " résidus de corrélation les plus élevés en valeur absolue"
+    )
+  ) |>
+    kable_styling(
+      bootstrap_options = c(
+        "striped",
+        "condensed"
+      ),
+      full_width = FALSE
+    )
+}
+```
+
+Les résidus doivent être examinés comme un **diagnostic de localisation** : ils indiquent quelles corrélations sont moins bien reproduites par la solution. Il est généralement plus informatif d'examiner leur amplitude relative, leur fréquence et leur organisation que de transformer chaque résidu en décision binaire.
+
+Une concentration de résidus relativement élevés autour de certaines variables peut signaler qu'une partie de la structure des corrélations demeure mal représentée. Leur interprétation doit cependant être combinée aux loadings, aux communalités, aux indices d'ajustement lorsqu'ils sont disponibles et à la cohérence substantielle de la solution.
+
+```{r bootstrap, results='asis'}
+if (
+  !is.null(boot_obj) &&
+  !is.null(boot_obj$boot_array)
+) {
+
+  cat("\n## Bootstrap des loadings\n\n")
+
+  arr <- boot_obj$boot_array
+
+  p_b  <- dim(arr)[1]
+  nf_b <- dim(arr)[2]
+
+  n_ok <- boot_obj$n_ok %||% 0
+  n_total <- boot_obj$n_total %||% n_ok
+
+  pct_ok <- if (n_total > 0) {
+    round(100 * n_ok / n_total, 1)
+  } else {
+    NA_real_
+  }
+
+  cat(
+    paste0(
+      "Le bootstrap réestime la solution factorielle sur de nombreux ",
+      "échantillons obtenus par rééchantillonnage. Les intervalles ",
+      "présentés décrivent l'incertitude empirique associée aux loadings.\n\n"
+    )
+  )
+
+  cat(
+    sprintf(
+      "**%d réplications valides sur %d (%.1f %%).**\n\n",
+      n_ok,
+      n_total,
+      pct_ok
+    )
+  )
+
+  var_names <- boot_obj$lam_names
+
+  if (
+    is.null(var_names) ||
+    length(var_names) != p_b
+  ) {
+    var_names <- paste0(
+      "V",
+      seq_len(p_b)
+    )
+  }
+
+  lam_ref <- boot_obj$lam_orig
+
+  if (
+    !is.null(lam_ref) &&
+    nrow(lam_ref) == p_b &&
+    ncol(lam_ref) == nf_b
+  ) {
+
+    rows <- list()
+
+    for (j in seq_len(nf_b)) {
+      for (i in seq_len(p_b)) {
+
+        vals <- arr[i, j, ]
+
+        vals <- vals[
+          is.finite(vals)
+        ]
+
+        if (length(vals) < 5) {
+          next
+        }
+
+        ic <- quantile(
+          vals,
+          probs = c(0.025, 0.975),
+          na.rm = TRUE,
+          names = FALSE
+        )
+
+        rows[[length(rows) + 1]] <- data.frame(
+          Variable = var_names[i],
+          Facteur = paste0("F", j),
+          Loading = round(
+            lam_ref[i, j],
+            3
+          ),
+          `IC 2.5%` = round(
+            ic[1],
+            3
+          ),
+          `IC 97.5%` = round(
+            ic[2],
+            3
+          ),
+          check.names = FALSE
+        )
+      }
+    }
+
+    if (length(rows) > 0) {
+
+      df_boot <- do.call(
+        rbind,
+        rows
+      )
+
+      df_boot <- df_boot[
+        abs(df_boot$Loading) >= seuil,
+        ,
+        drop = FALSE
+      ]
+
+      if (nrow(df_boot) > 0) {
+
+        kable(
+          df_boot,
+          row.names = FALSE,
+          caption = paste0(
+            "Intervalles bootstrap à 95 % des loadings ",
+            "au-dessus du seuil d'affichage"
+          )
+        ) |>
+          kable_styling(
+            bootstrap_options = c(
+              "striped",
+              "condensed"
+            ),
+            full_width = FALSE
+          ) |>
+          print()
+
+        cat(
+          paste0(
+            "\n\nUn intervalle étroit indique une estimation plus précise, ",
+            "tandis qu'un intervalle large indique davantage d'incertitude. ",
+            "Lorsqu'un intervalle traverse zéro, le sens de l'association ",
+            "est moins clairement déterminé dans les réplications. Cela ne ",
+            "constitue toutefois pas, à lui seul, un verdict de stabilité ",
+            "ou d'instabilité de la solution.\n\n"
+          )
+        )
+
+        df_plot <- df_boot
+
+        df_plot$Variable <- factor(
+          df_plot$Variable,
+          levels = rev(
+            unique(df_plot$Variable)
+          )
+        )
+
+        nf_max <- min(
+          nf_b,
+          4
+        )
+
+        df_plot <- df_plot[
+          df_plot$Facteur %in%
+            paste0(
+              "F",
+              seq_len(nf_max)
+            ),
+          ,
+          drop = FALSE
+        ]
+
+        p_boot <- ggplot(
+          df_plot,
+          aes(
+            x = Loading,
+            y = Variable
+          )
+        ) +
+          geom_vline(
+            xintercept = 0,
+            linetype = "dashed",
+            color = "#888"
+          ) +
+          geom_errorbar(
+            aes(
+              xmin = `IC 2.5%`,
+              xmax = `IC 97.5%`
+            ),
+            width = 0.3,
+            linewidth = 0.8
+          ) +
+          geom_point(
+            size = 3
+          ) +
+          facet_wrap(
+            ~ Facteur,
+            scales = "free_x"
+          ) +
+          labs(
+            title = "Intervalles bootstrap à 95 % des loadings",
+            subtitle = paste0(
+              "Le point indique le loading estimé; ",
+              "la barre représente l'intervalle bootstrap"
+            ),
+            x = "Loading",
+            y = NULL
+          ) +
+          theme_rp() +
+          theme(
+            plot.title = element_text(
+              size = 16,
+              face = "bold"
+            ),
+            plot.subtitle = element_text(
+              size = 13
+            ),
+            axis.title.x = element_text(
+              size = 14
+            ),
+            axis.text.x = element_text(
+              size = 12
+            ),
+            axis.text.y = element_text(
+              size = 12
+            ),
+            strip.text = element_text(
+              face = "bold",
+              size = 14
+            )
+          )
+
+        print(p_boot)
+      }
+    }
+
+  } else {
+
+    cat(
+      paste0(
+        "*Les loadings de référence associés au bootstrap ne sont pas ",
+        "disponibles dans cet objet. Relancez le bootstrap dans ",
+        "l'application avant de générer le rapport.*\n\n"
+      )
+    )
+  }
+}
+```
+
+# Synthèse d'interprétation
+
+```{r synthese, results='asis'}
+if (!is.null(res)) {
+
+  lam <- as.data.frame(
+    unclass(res$loadings)
+  )
+
+  cross <- rownames(lam)[
+    apply(
+      abs(lam) >= seuil,
+      1,
+      sum
+    ) > 1
+  ]
+
+  if (est_pca) {
+    cat("**Composantes identifiées :**\n\n")
+  } else {
+    cat("**Facteurs identifiés :**\n\n")
+  }
+
+  for (j in seq_len(ncol(lam))) {
+
+    items_pos <- rownames(lam)[
+      !is.na(lam[, j]) &
+        lam[, j] >= seuil
+    ]
+
+    items_neg <- rownames(lam)[
+      !is.na(lam[, j]) &
+        lam[, j] <= -seuil
+    ]
+
+    cross_j <- intersect(
+      cross,
+      c(
+        items_pos,
+        items_neg
+      )
+    )
+
+    pct <- tryCatch(
+      round(
+        res$Vaccounted[2, j] * 100,
+        1
+      ),
+      error = function(e) NA_real_
+    )
+
+    if (est_pca) {
+
+      if (!is.na(pct)) {
+        cat(
+          sprintf(
+            "**Composante %d** — %.1f %% de variance expliquée\n\n",
+            j,
+            pct
+          )
+        )
+      } else {
+        cat(
+          sprintf(
+            "**Composante %d**\n\n",
+            j
+          )
+        )
+      }
+
+    } else {
+
+      if (!is.na(pct)) {
+        cat(
+          sprintf(
+            "**Facteur %d** — %.1f %% de variance représentée\n\n",
+            j,
+            pct
+          )
+        )
+      } else {
+        cat(
+          sprintf(
+            "**Facteur %d**\n\n",
+            j
+          )
+        )
+      }
+    }
+
+    if (length(items_pos) > 0) {
+      cat(
+        "- Associations positives :",
+        paste(
+          items_pos,
+          collapse = ", "
+        ),
+        "\n"
+      )
+    }
+
+    if (length(items_neg) > 0) {
+      cat(
+        "- Associations négatives :",
+        paste(
+          items_neg,
+          collapse = ", "
+        ),
+        "\n"
+      )
+    }
+
+    if (length(cross_j) > 0) {
+      cat(
+        "- Associations avec plusieurs dimensions :",
+        paste(
+          cross_j,
+          collapse = ", "
+        ),
+        "\n"
+      )
+    }
+
+    if (
+      length(items_pos) == 0 &&
+      length(items_neg) == 0
+    ) {
+      cat(
+        "- Aucune variable n'atteint le seuil d'affichage.\n"
+      )
+    }
+
+    cat("\n")
+  }
+
+  cat(
+    paste0(
+      "**Interprétation générale.** ",
+      if (est_pca) {
+        paste0(
+          "La lecture d'une composante repose sur le regroupement des ",
+          "variables qui y contribuent et sur le sens substantiel que ",
+          "l'on peut donner à cette combinaison. "
+        )
+      } else {
+        paste0(
+          "La lecture d'un facteur repose sur le regroupement des ",
+          "variables qui lui sont associées et sur le sens substantiel ",
+          "que l'on peut donner à ce regroupement. "
+        )
+      },
+      "Le seuil d'affichage facilite la lecture des loadings, mais ne ",
+      "constitue pas à lui seul une règle de décision. Les associations ",
+      "avec plusieurs dimensions, les variables faiblement représentées ",
+      "et les autres diagnostics doivent être examinés conjointement. ",
+      "**L'interprétabilité substantielle de la solution demeure un ",
+      "critère essentiel du choix final.**\n\n"
+    )
+  )
+}
+```
+
+
+
+---
+
+*Rapport généré par simAFE — [dcstats.org](https://shiny.dcstats.org/AnafacEsp)*
+*Packages : psych `r packageVersion("psych")`, R `r getRversion()`*

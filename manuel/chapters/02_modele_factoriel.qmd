@@ -1,0 +1,602 @@
+# Le modèle factoriel commun {#sec-modele}
+
+```{r}
+#| label: setup
+#| include: false
+
+source("_setup.R")
+```
+
+::: {.callout-tip}
+## Objectifs d'apprentissage
+
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- Formuler le modèle factoriel commun pour une variable et sous forme matricielle
+- Distinguer loadings, communalité et unicité, et calculer ces quantités simples
+- Expliquer la différence entre une solution orthogonale ($\boldsymbol{\Phi}=\mathbf{I}$) et oblique ($\boldsymbol{\Phi}\neq\mathbf{I}$)
+- Interpréter une matrice de corrélation reproduite et des résidus de corrélation
+- Expliquer ce qu'est l'indétermination rotationnelle et pourquoi elle rend la rotation nécessaire
+:::
+
+::: {.callout-important}
+## Idée centrale
+
+Le modèle factoriel commun sépare, pour chaque variable, la part de variance partagée avec les autres variables (via les loadings sur des facteurs communs) de la part qui lui est propre. La solution doit reproduire raisonnablement bien les corrélations observées — les résidus indiquent où elle y parvient moins bien — mais son orientation n'est pas unique : plusieurs rotations reproduisent exactement la même structure. C'est cette indétermination qui rend la rotation nécessaire pour obtenir une solution interprétable.
+:::
+
+::: {.callout-warning}
+## Pièges classiques
+
+- Confondre communalité et fiabilité — ce sont deux notions distinctes
+- Retirer automatiquement une variable à faible communalité sans examiner son importance théorique et ses loadings
+- Calculer la matrice reproduite avec $\boldsymbol{\Lambda}\boldsymbol{\Lambda}^{\top}$ alors que les facteurs sont corrélés (il faut alors $\boldsymbol{\Lambda}\boldsymbol{\Phi}\boldsymbol{\Lambda}^{\top}$)
+- Traiter un résidu de corrélation isolé comme une preuve d'un problème, plutôt que comme un indice à examiner dans son ensemble
+:::
+
+## Pourquoi un modèle factoriel ?
+
+L'analyse factorielle exploratoire part d'une idée simple : si plusieurs variables sont corrélées, une partie de leurs relations peut peut-être être représentée par un nombre plus petit de dimensions communes. Ces dimensions ne sont pas directement observées; elles sont inférées à partir de la structure des corrélations entre les variables.
+
+Le modèle factoriel commun fournit une représentation mathématique de cette idée. Il sépare, pour chaque variable observée, ce qui peut être associé aux facteurs communs de ce qui demeure propre à cette variable.
+
+Cette distinction est fondamentale. Contrairement à l'ACP, qui cherche avant tout à représenter la variance totale des variables, l'AFE s'intéresse à la **variance commune**, c'est-à-dire à la partie de la variation qui contribue aux relations entre les variables.
+
+## Formulation du modèle
+
+Pour une variable observée $X_i$, le modèle factoriel commun s'écrit :
+
+$$
+X_i =
+\lambda_{i1}F_1
++
+\lambda_{i2}F_2
++
+\cdots
++
+\lambda_{im}F_m
++
+\varepsilon_i
+$$
+
+Les termes $F_1,\ldots,F_m$ représentent les facteurs communs. Les coefficients $\lambda_{ij}$ sont les **loadings** : ils décrivent la relation entre la variable $i$ et le facteur $j$. Le terme $\varepsilon_i$ représente la partie de la variable qui n'est pas attribuée aux facteurs communs.
+
+Pour l'ensemble des $p$ variables et des $n$ observations, la même idée peut être écrite sous forme matricielle :
+
+$$
+\mathbf{X}
+=
+\mathbf{F}
+\boldsymbol{\Lambda}^{\top}
++
+\mathbf{E}
+$$
+
+où $\boldsymbol{\Lambda}$ est la matrice des loadings.
+
+::: {.callout-note icon=false}
+## 📘 Les principaux éléments du modèle
+
+| Symbole | Dimension | Signification |
+|---------|-----------|---------------|
+| $\mathbf{X}$ | $n \times p$ | Variables observées |
+| $\mathbf{F}$ | $n \times m$ | Facteurs ou scores factoriels |
+| $\boldsymbol{\Lambda}$ | $p \times m$ | Matrice des loadings |
+| $\mathbf{E}$ | $n \times p$ | Composantes uniques |
+| $\boldsymbol{\Psi}$ | $p \times p$ | Matrice diagonale des unicités |
+| $\boldsymbol{\Phi}$ | $m \times m$ | Corrélations entre les facteurs |
+
+Les dimensions de ces matrices permettent de comprendre comment un nombre relativement petit de facteurs $m$ peut représenter les relations observées parmi un plus grand nombre de variables $p$.
+:::
+
+## Les hypothèses du modèle
+
+Le modèle factoriel suppose que les facteurs communs et les composantes uniques jouent des rôles distincts. Les facteurs sont généralement standardisés, ce qui permet d'interpréter les loadings sur une échelle commune. Les composantes uniques représentent ce qui n'est pas partagé avec les autres variables.
+
+On suppose également que les composantes uniques des différentes variables ne sont pas corrélées entre elles et qu'elles ne sont pas corrélées avec les facteurs communs. Ces hypothèses permettent d'attribuer les relations systématiques entre les variables aux facteurs plutôt qu'aux erreurs ou aux particularités propres à chaque variable.
+
+Les facteurs peuvent eux-mêmes être non corrélés ou corrélés. Dans une solution **orthogonale**,
+
+$$
+\boldsymbol{\Phi} = \mathbf{I},
+$$
+
+alors que dans une solution **oblique**,
+
+$$
+\boldsymbol{\Phi} \neq \mathbf{I}.
+$$
+
+Cette distinction deviendra importante lorsque nous aborderons la rotation. En sciences humaines et sociales, permettre aux facteurs d'être corrélés est souvent substantiellement plausible.
+
+## Communalité et unicité
+
+Pour une variable standardisée, la variance totale vaut 1. Cette variance peut être séparée en deux parties : la **communalité**, représentée par les facteurs communs, et l'**unicité**, qui demeure propre à la variable.
+
+On écrit :
+
+$$
+1 = h_i^2 + u_i^2
+$$
+
+où $h_i^2$ est la communalité et $u_i^2$ l'unicité.
+
+Avec des facteurs orthogonaux, la communalité d'une variable est simplement la somme des carrés de ses loadings :
+
+$$
+h_i^2
+=
+\sum_{j=1}^{m}
+\lambda_{ij}^2.
+$$
+
+Une communalité élevée signifie qu'une grande partie de la variance de la variable est représentée par les facteurs communs. Une communalité plus faible signifie qu'une part importante de la variable demeure spécifique ou non représentée par la solution factorielle.
+
+L'unicité est alors :
+
+$$
+u_i^2 = 1 - h_i^2.
+$$
+
+Elle inclut à la fois la variance spécifique à la variable et la variance d'erreur. Une unicité élevée ne signifie donc pas nécessairement que la variable est « mauvaise »; elle indique plutôt que la solution factorielle commune rend moins bien compte de sa variance.
+
+::: {.callout-note icon=false}
+## 📘 Une distinction importante
+
+La communalité n'est pas une mesure de fiabilité. Elle indique quelle part de la variance d'une variable est représentée par les facteurs communs de la solution actuelle.
+
+Une variable peut être mesurée de façon fiable tout en possédant une part importante de variance spécifique. Inversement, une communalité élevée ne suffit pas à démontrer qu'un item constitue une bonne mesure d'un construit.
+:::
+
+## Visualiser la décomposition de la variance
+
+L'exemple suivant utilise dix items du BFI correspondant au névrosisme et à l'extraversion. Une AFE à deux facteurs permet d'illustrer, pour chaque item, la part représentée par les facteurs communs et la part qui demeure unique.
+
+```{r}
+#| label: fig-decomp-variance
+#| echo: false
+#| fig-cap: "Décomposition de la variance de dix items du BFI en communalité et unicité."
+#| fig-height: 5
+
+data(
+  bfi,
+  package = "psych"
+)
+
+vars <- c(
+  paste0("N", 1:5),
+  paste0("E", 1:5)
+)
+
+bfi_sub <- bfi[, vars]
+
+bfi_sub <- bfi_sub[
+  complete.cases(bfi_sub),
+]
+
+res_bfi <- psych::fa(
+  bfi_sub,
+  nfactors = 2,
+  fm = "pa",
+  rotate = "oblimin",
+  missing = TRUE
+)
+
+df_h2 <- data.frame(
+  Item = names(
+    res_bfi$communality
+  ),
+  h2 = res_bfi$communality,
+  u2 = res_bfi$uniquenesses
+)
+
+df_long <- rbind(
+  data.frame(
+    Item = df_h2$Item,
+    Valeur = df_h2$h2,
+    Type = "Communalité"
+  ),
+  data.frame(
+    Item = df_h2$Item,
+    Valeur = df_h2$u2,
+    Type = "Unicité"
+  )
+)
+
+df_long$Item <- factor(
+  df_long$Item,
+  levels = rev(
+    vars
+  )
+)
+
+ggplot(
+  df_long,
+  aes(
+    x = Item,
+    y = Valeur,
+    fill = Type
+  )
+) +
+  geom_col(
+    width = 0.7
+  ) +
+  scale_fill_manual(
+    values = c(
+      "Communalité" = col_bleu,
+      "Unicité" = col_gris
+    )
+  ) +
+  coord_flip() +
+  labs(
+    title = "Communalité et unicité — BFI",
+    x = NULL,
+    y = "Proportion de variance",
+    fill = NULL
+  ) +
+  theme_afe(
+    base_size = 15
+  ) +
+  theme(
+    axis.text = element_text(
+      size = 12
+    ),
+    legend.text = element_text(
+      size = 12
+    )
+  )
+```
+
+Ce graphique permet de voir immédiatement que les variables ne sont pas toutes représentées avec la même efficacité par la solution factorielle. Certaines possèdent une communalité relativement importante, alors que d'autres conservent davantage de variance unique.
+
+L'interprétation doit donc se faire variable par variable. Une solution factorielle n'explique pas uniformément tous les indicateurs, et les communalités constituent une information essentielle pour comprendre cette différence.
+
+::: {.callout-note icon=false}
+## 🖥️ Dans AnafacExp
+
+Dans **Analyse → Loadings et communalités**, AnafacExp présente les loadings ainsi que la communalité de chaque variable.
+
+Lorsque vous examinez une solution, ne regardez donc pas seulement quels items sont associés à chaque facteur. Vérifiez également dans quelle mesure la solution factorielle représente chacun des items.
+:::
+
+## La matrice de corrélation reproduite
+
+Le modèle factoriel doit permettre de reproduire les corrélations observées entre les variables. Pour une rotation oblique, la partie commune de la matrice reproduite est :
+
+$$
+\hat{\mathbf{R}}_{\text{commun}}
+=
+\boldsymbol{\Lambda}
+\boldsymbol{\Phi}
+\boldsymbol{\Lambda}^{\top}.
+$$
+
+Lorsque les facteurs sont orthogonaux, $\boldsymbol{\Phi} = \mathbf{I}$ et cette expression devient :
+
+$$
+\hat{\mathbf{R}}_{\text{commun}}
+=
+\boldsymbol{\Lambda}
+\boldsymbol{\Lambda}^{\top}.
+$$
+
+Pour la matrice complète, incluant la diagonale, on ajoute les unicités :
+
+$$
+\hat{\mathbf{R}}
+=
+\boldsymbol{\Lambda}
+\boldsymbol{\Phi}
+\boldsymbol{\Lambda}^{\top}
++
+\boldsymbol{\Psi}.
+$$
+
+Cette écriture permet de voir clairement les deux composantes du modèle : les facteurs communs reproduisent les relations entre les variables, alors que les unicités complètent la variance propre à chacune d'elles.
+
+## Les résidus de corrélation
+
+Une fois la matrice reproduite obtenue, on peut la comparer à la matrice observée :
+
+$$
+\mathbf{E}_R
+=
+\mathbf{R}
+-
+\hat{\mathbf{R}}.
+$$
+
+Les éléments hors diagonale de cette matrice sont les **résidus de corrélation**. Un résidu proche de zéro indique que la corrélation entre deux variables est bien reproduite par la solution. Une valeur absolue plus élevée indique qu'une relation particulière entre deux variables demeure moins bien représentée.
+
+Les résidus sont surtout utiles comme **diagnostic de localisation**. Un indice global peut indiquer qu'une solution reproduit relativement bien les données dans l'ensemble, mais il ne dit pas quelles relations particulières demeurent problématiques. L'examen des résidus permet de repérer ces zones.
+
+```{r}
+#| label: tbl-residus-corr
+#| tbl-cap: "Dix résidus de corrélation les plus élevés en valeur absolue"
+#| echo: false
+
+R_obs <- cor(
+  bfi_sub,
+  use = "pairwise.complete.obs"
+)
+
+lam <- as.matrix(
+  unclass(
+    res_bfi$loadings
+  )
+)
+
+if (
+  !is.null(res_bfi$Phi) &&
+  is.matrix(res_bfi$Phi)
+) {
+  R_rep_common <- lam %*%
+    res_bfi$Phi %*%
+    t(lam)
+} else {
+  R_rep_common <- lam %*%
+    t(lam)
+}
+
+resid <- R_obs - R_rep_common
+
+diag(
+  resid
+) <- 0
+
+idx_resid <- which(
+  upper.tri(
+    resid
+  ),
+  arr.ind = TRUE
+)
+
+resid_df <- data.frame(
+  Variable1 = rownames(resid)[
+    idx_resid[, 1]
+  ],
+  Variable2 = colnames(resid)[
+    idx_resid[, 2]
+  ],
+  Résidu = round(
+    resid[
+      idx_resid
+    ],
+    3
+  ),
+  check.names = FALSE
+)
+
+resid_df <- resid_df[
+  order(
+    -abs(
+      resid_df$Résidu
+    )
+  ),
+  ,
+  drop = FALSE
+]
+
+afe_kable(
+  head(
+    resid_df,
+    10
+  )
+)
+```
+
+L'important n'est pas de transformer chaque résidu en test statistique individuel. Il est plus utile d'examiner leur amplitude, leur fréquence et leur organisation. Si plusieurs résidus relativement élevés concernent les mêmes variables, cela peut indiquer qu'une partie de leur structure n'est pas bien représentée par les facteurs retenus.
+
+Cette lecture doit toujours être combinée avec les loadings, les communalités et l'interprétabilité de la solution. Un résidu élevé constitue un indice à examiner, et non une décision automatique de retirer une variable.
+
+::: {.callout-note icon=false}
+## 🖥️ Dans AnafacExp
+
+Dans **🔬 Analyse → 🔲 Résidus** (@fig-app-residus), AnafacExp présente directement les résidus de corrélation de la solution retenue.
+
+Les valeurs doivent être lues comme des écarts entre les corrélations observées et celles reproduites par le modèle. Les valeurs proches de zéro correspondent à une bonne reproduction locale; les valeurs plus éloignées de zéro indiquent les relations qu'il faut examiner davantage.
+:::
+
+![Résidus de corrélation (observé − reproduit) affichés dans l'onglet 🔬 Analyse → 🔲 Résidus d'AnafacExp.](images/fig2_1.png){#fig-app-residus}
+
+## L'indétermination rotationnelle
+
+Une difficulté particulière du modèle factoriel est que la solution initiale n'est pas unique. Plusieurs orientations des axes factoriels peuvent reproduire la même structure générale des corrélations.
+
+Dans le cas orthogonal, si $\mathbf{T}$ est une matrice de rotation telle que :
+
+$$
+\mathbf{T}\mathbf{T}^{\top}
+=
+\mathbf{I},
+$$
+
+alors :
+
+$$
+\boldsymbol{\Lambda}
+\boldsymbol{\Lambda}^{\top}
+=
+\left(
+\boldsymbol{\Lambda}
+\mathbf{T}
+\right)
+\left(
+\boldsymbol{\Lambda}
+\mathbf{T}
+\right)^{\top}.
+$$
+
+Cela signifie que différentes orientations des facteurs peuvent produire exactement le même ajustement. La rotation ne cherche donc pas à améliorer la reproduction globale des corrélations; elle cherche à obtenir une représentation **plus interprétable** de la même structure.
+
+Ce point explique pourquoi les facteurs ne possèdent pas immédiatement une signification substantielle au moment de l'extraction. Leur interprétation dépend de la manière dont la solution est orientée, ce que nous examinerons en détail dans le chapitre consacré aux rotations.
+
+## Ce qu'il faut retenir
+
+Le modèle factoriel commun sépare la variance des variables en une partie commune et une partie unique. Les loadings décrivent la relation entre les variables et les facteurs, tandis que les communalités indiquent dans quelle mesure chaque variable est représentée par la solution.
+
+Les facteurs communs doivent permettre de reproduire les corrélations observées. Avec une rotation oblique, cette reproduction dépend non seulement des loadings, mais aussi de la matrice $\boldsymbol{\Phi}$ qui décrit les corrélations entre facteurs.
+
+Les résidus de corrélation montrent où la solution reproduit moins bien les relations observées. Ils sont des diagnostics à interpréter dans leur ensemble, et non des tests automatiques de validité de chaque paire de variables.
+
+Enfin, une solution factorielle n'est pas unique quant à son orientation. La rotation sert précisément à choisir, parmi des solutions statistiquement équivalentes, celle dont la structure est la plus claire et la plus interprétable.
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est problématique | Ce qu'il faut faire à la place |
+|---|---|---|
+| Confondre communalité et fiabilité | Une variable peut être fiable tout en ayant une communalité faible dans une solution donnée | Évaluer ces deux propriétés séparément (voir chapitre 8) |
+| Retirer une variable dès que sa communalité est faible | La communalité dépend de la solution retenue, pas uniquement de la qualité de la variable | Examiner aussi les loadings, la pertinence théorique et le comportement dans d'autres solutions |
+| Utiliser $\boldsymbol{\Lambda}\boldsymbol{\Lambda}^{\top}$ pour une solution oblique | Cette formule ignore les corrélations entre facteurs et sous-estime la matrice reproduite | Utiliser $\boldsymbol{\Lambda}\boldsymbol{\Phi}\boldsymbol{\Lambda}^{\top}$ dès que les facteurs sont corrélés |
+| Interpréter un résidu élevé isolé comme une anomalie grave | Un seul résidu peut varier par échantillonnage sans indiquer un problème structurel | Chercher des patrons — plusieurs résidus élevés impliquant les mêmes variables |
+| Croire que les facteurs ont déjà un sens avant rotation | La solution initiale n'est qu'une des orientations possibles reproduisant la même structure | Attendre l'étape de rotation avant d'interpréter substantiellement les facteurs |
+
+## Quiz
+
+::: {.callout-note}
+## Question 1 (numérique)
+
+Une variable a des loadings de 0.60 et 0.30 sur deux facteurs orthogonaux. Quelle est sa communalité ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**0.45.** $h^2 = 0.60^2 + 0.30^2 = 0.36 + 0.09 = 0.45$.
+:::
+
+::: {.callout-note}
+## Question 2 (vrai ou faux)
+
+Vrai ou faux : une communalité élevée démontre qu'une variable constitue une bonne mesure du construit visé.
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**Faux.** La communalité indique seulement la part de variance représentée par les facteurs communs de la solution actuelle ; elle ne constitue pas, à elle seule, une preuve de validité de mesure.
+:::
+
+::: {.callout-note}
+## Question 3 (diagnostic de scénario)
+
+Dans une solution à facteurs obliques (corrélés), un collègue calcule la matrice de corrélation reproduite avec la formule $\boldsymbol{\Lambda}\boldsymbol{\Lambda}^{\top}$, en ignorant $\boldsymbol{\Phi}$. Quel est le problème avec cette approche, et quelle correction faut-il apporter ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+Cette formule suppose implicitement que $\boldsymbol{\Phi} = \mathbf{I}$, c'est-à-dire des facteurs non corrélés. Puisque les facteurs sont ici obliques, la matrice reproduite obtenue sera incorrecte. Il faut utiliser $\boldsymbol{\Lambda}\boldsymbol{\Phi}\boldsymbol{\Lambda}^{\top}$, qui tient compte des corrélations entre facteurs.
+:::
+
+## Exercices
+
+**Exercice 2.1.** Considérez deux variables dans un modèle à deux facteurs orthogonaux. Les loadings sont :
+
+$$
+\lambda_{11}=0.70,
+\qquad
+\lambda_{12}=0.20,
+$$
+
+et
+
+$$
+\lambda_{21}=0.15,
+\qquad
+\lambda_{22}=0.65.
+$$
+
+Calculez la communalité et l'unicité de chacune des deux variables. Calculez ensuite la corrélation entre les deux variables qui serait reproduite par les facteurs communs.
+
+::: {.callout-caution collapse="true"}
+## Solution — Exercice 2.1
+
+Pour la première variable :
+
+$$
+h_1^2
+=
+0.70^2
++
+0.20^2
+=
+0.53.
+$$
+
+Son unicité est donc :
+
+$$
+u_1^2
+=
+1 - 0.53
+=
+0.47.
+$$
+
+Pour la deuxième variable :
+
+$$
+h_2^2
+=
+0.15^2
++
+0.65^2
+=
+0.445.
+$$
+
+Son unicité vaut :
+
+$$
+u_2^2
+=
+1 - 0.445
+=
+0.555.
+$$
+
+Comme les facteurs sont orthogonaux, la corrélation reproduite entre les deux variables est obtenue par le produit de leurs loadings sur chacun des facteurs :
+
+$$
+\hat r_{12}
+=
+(0.70)(0.15)
++
+(0.20)(0.65)
+=
+0.235.
+$$
+
+La solution factorielle reproduirait donc une corrélation de **0.235** entre les deux variables.
+:::
+
+**Exercice 2.2.** Supposons maintenant que les deux facteurs précédents présentent une corrélation de .40.
+
+Sans effectuer tout le calcul matriciel, expliquez pourquoi la corrélation reproduite entre les deux variables ne sera plus simplement la somme des produits $\lambda_{1j}\lambda_{2j}$. Quel élément supplémentaire du modèle doit maintenant intervenir ?
+
+::: {.callout-caution collapse="true"}
+## Solution — Exercice 2.2
+
+Lorsque les facteurs sont corrélés, les relations entre les variables passent non seulement par leurs loadings sur chacun des facteurs, mais aussi par les relations entre les facteurs eux-mêmes.
+
+La matrice de corrélation reproduite dépend alors de :
+
+$$
+\boldsymbol{\Lambda}
+\boldsymbol{\Phi}
+\boldsymbol{\Lambda}^{\top}.
+$$
+
+La matrice $\boldsymbol{\Phi}$ doit donc être prise en compte. C'est précisément pourquoi la formule simplifiée $\boldsymbol{\Lambda}\boldsymbol{\Lambda}^{\top}$ n'est appropriée que lorsque les facteurs sont orthogonaux.
+:::
+
+**Exercice 2.3.** Une variable présente une communalité de .28 dans une solution factorielle. Expliquez ce que cette valeur signifie et pourquoi elle ne suffit pas, à elle seule, pour décider que la variable doit être retirée.
+
+::: {.callout-caution collapse="true"}
+## Solution — Exercice 2.3
+
+Une communalité de .28 signifie que la solution factorielle retenue représente environ 28 % de la variance de cette variable, tandis qu'environ 72 % demeure unique ou non représentée par les facteurs communs.
+
+Cette valeur indique donc que la variable est relativement peu représentée par la solution actuelle. Elle mérite d'être examinée, mais son retrait ne doit pas être automatique. Il faut également considérer son importance théorique, ses loadings, ses relations avec les autres variables, son comportement dans des solutions comportant un autre nombre de facteurs et la cohérence substantielle de la structure obtenue.
+:::

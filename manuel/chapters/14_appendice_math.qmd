@@ -1,0 +1,508 @@
+# Appendice mathématique {#sec-appendice}
+
+Cet appendice rassemble les principales expressions mathématiques utilisées dans le manuel. Il n'est pas nécessaire de maîtriser toutes ces démonstrations pour conduire une AFE dans AnafacExp.
+
+Son objectif est plutôt de permettre au lecteur qui souhaite aller plus loin de retrouver rapidement les fondements matriciels du modèle factoriel, des rotations et de certaines statistiques étudiées dans les chapitres précédents.
+
+::: {.callout-note}
+## Comment utiliser cet appendice
+
+Ce chapitre est une **référence**, pas un chapitre à étudier de façon linéaire. Chaque section correspond à un concept déjà rencontré ailleurs dans le manuel — consultez-la lorsque vous souhaitez revoir la base mathématique d'une notion précise (par exemple après le chapitre sur la rotation, ou celui sur le bootstrap), plutôt que de la lire d'un seul bloc avant d'avoir rencontré ces notions dans leur contexte.
+:::
+
+## Matrices et notation
+
+Une matrice $\mathbf{A}$ de dimension $m \times n$ comporte $m$ lignes et $n$ colonnes.
+
+Si $\mathbf{A}$ est de dimension $m \times n$ et $\mathbf{B}$ de dimension $n \times p$, leur produit $\mathbf{AB}$ est défini et possède la dimension $m \times p$ :
+
+$$
+[\mathbf{AB}]_{ij}
+=
+\sum_{k=1}^{n}
+a_{ik}b_{kj}.
+$$
+
+La transposée d'une matrice échange ses lignes et ses colonnes :
+
+$$
+(\mathbf{AB})^\top
+=
+\mathbf{B}^\top
+\mathbf{A}^\top.
+$$
+
+Pour une matrice carrée inversible :
+
+$$
+\mathbf{A}\mathbf{A}^{-1}
+=
+\mathbf{I},
+$$
+
+où $\mathbf{I}$ est la matrice identité.
+
+Le déterminant $|\mathbf{A}|$ fournit notamment une information sur la singularité de la matrice. Une matrice carrée est inversible lorsque :
+
+$$
+|\mathbf{A}| \neq 0.
+$$
+
+Enfin, la trace est la somme des éléments diagonaux :
+
+$$
+\operatorname{tr}(\mathbf{A})
+=
+\sum_i a_{ii}.
+$$
+
+## Valeurs propres et vecteurs propres
+
+Pour une matrice symétrique $\mathbf{R}$, une décomposition spectrale peut s'écrire :
+
+$$
+\mathbf{R}
+=
+\mathbf{V}
+\mathbf{D}
+\mathbf{V}^{\top},
+$$
+
+où $\mathbf{D}$ contient les valeurs propres :
+
+$$
+\mathbf{D}
+=
+\operatorname{diag}
+(
+\lambda_1,
+\lambda_2,
+\ldots,
+\lambda_p
+),
+$$
+
+et les colonnes de $\mathbf{V}$ contiennent les vecteurs propres correspondants.
+
+Les valeurs propres peuvent être ordonnées :
+
+$$
+\lambda_1
+\ge
+\lambda_2
+\ge
+\cdots
+\ge
+\lambda_p.
+$$
+
+Dans l'ACP, chaque valeur propre indique la quantité de variance associée à la composante correspondante. Pour $p$ variables standardisées, la proportion de variance totale associée à la composante $k$ est :
+
+$$
+\frac{\lambda_k}{p}.
+$$
+
+Cette propriété explique l'importance des valeurs propres dans le scree plot et dans plusieurs méthodes de détermination du nombre de dimensions.
+
+## Le modèle factoriel
+
+Pour une observation, le modèle factoriel commun peut s'écrire :
+
+$$
+\mathbf{x}
+=
+\boldsymbol{\Lambda}\mathbf{f}
++
+\boldsymbol{\varepsilon},
+$$
+
+où :
+
+- $\mathbf{x}$ contient les variables observées;
+- $\mathbf{f}$ contient les facteurs communs;
+- $\boldsymbol{\Lambda}$ est la matrice des loadings;
+- $\boldsymbol{\varepsilon}$ contient les composantes uniques.
+
+Pour une structure factorielle générale, la matrice de covariance reproduite est :
+
+$$
+\boldsymbol{\Sigma}
+=
+\boldsymbol{\Lambda}
+\boldsymbol{\Phi}
+\boldsymbol{\Lambda}^{\top}
++
+\boldsymbol{\Psi},
+$$
+
+où $\boldsymbol{\Phi}$ est la matrice de covariance ou de corrélation des facteurs et $\boldsymbol{\Psi}$ la matrice diagonale des unicités.
+
+Avec des facteurs orthogonaux :
+
+$$
+\boldsymbol{\Phi}
+=
+\mathbf{I},
+$$
+
+et le modèle devient :
+
+$$
+\boldsymbol{\Sigma}
+=
+\boldsymbol{\Lambda}
+\boldsymbol{\Lambda}^{\top}
++
+\boldsymbol{\Psi}.
+$$
+
+Avec des variables standardisées, on travaille souvent directement avec la matrice de corrélation :
+
+$$
+\mathbf{R}
+\approx
+\boldsymbol{\Lambda}
+\boldsymbol{\Phi}
+\boldsymbol{\Lambda}^{\top}
++
+\boldsymbol{\Psi}.
+$$
+
+Le signe $\approx$ rappelle qu'une solution comportant moins de facteurs que de variables ne reproduit généralement pas exactement toutes les relations observées.
+
+## Communalités et unicités
+
+Pour une variable standardisée :
+
+$$
+1
+=
+h_i^2
++
+u_i^2.
+$$
+
+La communalité représente la proportion de variance associée aux facteurs communs, tandis que l'unicité représente ce qui demeure propre à la variable.
+
+Avec des facteurs orthogonaux :
+
+$$
+h_i^2
+=
+\sum_{j=1}^{m}
+\lambda_{ij}^{2}.
+$$
+
+Dans une solution oblique, la contribution commune dépend également des relations entre facteurs. La structure de covariance commune est alors représentée par :
+
+$$
+\boldsymbol{\Lambda}
+\boldsymbol{\Phi}
+\boldsymbol{\Lambda}^{\top}.
+$$
+
+Cette distinction explique pourquoi il faut être prudent lorsqu'on transpose directement certaines formules simples d'une solution orthogonale vers une solution oblique.
+
+## Matrice reproduite et résidus
+
+La partie commune de la matrice reproduite est :
+
+$$
+\hat{\mathbf{R}}_{\text{commun}}
+=
+\boldsymbol{\Lambda}
+\boldsymbol{\Phi}
+\boldsymbol{\Lambda}^{\top}.
+$$
+
+Dans une solution orthogonale :
+
+$$
+\hat{\mathbf{R}}_{\text{commun}}
+=
+\boldsymbol{\Lambda}
+\boldsymbol{\Lambda}^{\top}.
+$$
+
+Pour la matrice complète :
+
+$$
+\hat{\mathbf{R}}
+=
+\boldsymbol{\Lambda}
+\boldsymbol{\Phi}
+\boldsymbol{\Lambda}^{\top}
++
+\boldsymbol{\Psi}.
+$$
+
+La matrice des résidus est :
+
+$$
+\mathbf{E}_R
+=
+\mathbf{R}
+-
+\hat{\mathbf{R}}.
+$$
+
+Lorsque l'on étudie les résidus de corrélation entre variables, on s'intéresse principalement aux éléments hors diagonale.
+
+Un résidu positif signifie que la corrélation observée est plus grande que celle reproduite par la solution; un résidu négatif signifie qu'elle est plus petite.
+
+## Indétermination rotationnelle
+
+Une solution factorielle n'est pas unique quant à l'orientation de ses axes.
+
+Dans le cas orthogonal, soit une matrice de rotation $\mathbf{T}$ telle que :
+
+$$
+\mathbf{T}\mathbf{T}^{\top}
+=
+\mathbf{I}.
+$$
+
+Une nouvelle matrice de loadings peut être définie :
+
+$$
+\boldsymbol{\Lambda}^{*}
+=
+\boldsymbol{\Lambda}\mathbf{T}.
+$$
+
+On obtient alors :
+
+$$
+\boldsymbol{\Lambda}^{*}
+(\boldsymbol{\Lambda}^{*})^{\top}
+=
+\boldsymbol{\Lambda}
+\mathbf{T}
+\mathbf{T}^{\top}
+\boldsymbol{\Lambda}^{\top}
+=
+\boldsymbol{\Lambda}
+\boldsymbol{\Lambda}^{\top}.
+$$
+
+La structure reproduite demeure donc la même.
+
+La rotation ne cherche pas à découvrir de nouvelles données. Elle choisit une orientation de la solution qui facilite son interprétation.
+
+## Pattern, structure et corrélations entre facteurs
+
+Avec une rotation oblique, il faut distinguer la matrice de **pattern** $\mathbf{P}$ de la matrice de **structure** $\mathbf{S}$.
+
+Elles sont reliées par :
+
+$$
+\mathbf{S}
+=
+\mathbf{P}
+\boldsymbol{\Phi}.
+$$
+
+La matrice de pattern contient les relations propres des facteurs avec les variables lorsque les relations entre facteurs sont prises en compte.
+
+La matrice de structure contient plutôt les corrélations simples entre variables et facteurs.
+
+Lorsque :
+
+$$
+\boldsymbol{\Phi}
+=
+\mathbf{I},
+$$
+
+les deux matrices coïncident.
+
+## Critère varimax
+
+Varimax est une rotation orthogonale cherchant à rendre les loadings d'un facteur aussi contrastés que possible.
+
+Une formulation classique de son critère est :
+
+$$
+V
+=
+\frac{1}{p}
+\sum_{j=1}^{m}
+\left[
+\sum_{i=1}^{p}
+\lambda_{ij}^{4}
+-
+\frac{1}{p}
+\left(
+\sum_{i=1}^{p}
+\lambda_{ij}^{2}
+\right)^2
+\right].
+$$
+
+L'objectif pratique est de favoriser une structure où chaque facteur possède certains loadings relativement élevés et plusieurs loadings relativement faibles.
+
+Cette formulation mathématique explique pourquoi varimax facilite souvent la lecture sans modifier la qualité globale de reproduction de la solution orthogonale.
+
+## Maximum de vraisemblance
+
+L'estimation par maximum de vraisemblance cherche les paramètres du modèle qui rendent les données observées aussi plausibles que possible sous les hypothèses du modèle.
+
+Une fonction d'ajustement classique peut s'écrire :
+
+$$
+F_{\text{ML}}
+=
+\ln
+|
+\boldsymbol{\Sigma}
+|
++
+\operatorname{tr}
+\left(
+\mathbf{S}
+\boldsymbol{\Sigma}^{-1}
+\right)
+-
+\ln
+|
+\mathbf{S}
+|
+-
+p,
+$$
+
+où $\mathbf{S}$ est la matrice de covariance observée et :
+
+$$
+\boldsymbol{\Sigma}
+=
+\boldsymbol{\Lambda}
+\boldsymbol{\Phi}
+\boldsymbol{\Lambda}^{\top}
++
+\boldsymbol{\Psi}.
+$$
+
+La statistique du $\chi^2$ utilisée pour évaluer l'ajustement est reliée à cette fonction et à la taille de l'échantillon.
+
+L'intérêt principal de cette formulation dans le présent manuel est de comprendre pourquoi **les indices d'ajustement présentés dans AnafacExp sont associés à l'extraction ML**.
+
+## Alpha de Cronbach
+
+Pour $k$ items, l'alpha de Cronbach peut s'écrire :
+
+$$
+\alpha
+=
+\frac{k}{k-1}
+\left(
+1 -
+\frac{
+\sum_{i=1}^{k}
+\sigma_i^2
+}{
+\sigma_T^2
+}
+\right).
+$$
+
+Pour des items standardisés, une forme équivalente est :
+
+$$
+\alpha
+=
+\frac{
+k\bar r
+}{
+1 + (k-1)\bar r
+},
+$$
+
+où $\bar r$ représente la corrélation inter-items moyenne.
+
+Cette expression montre pourquoi l'alpha dépend à la fois de la corrélation entre les items et de leur nombre.
+
+## Oméga de McDonald
+
+Dans un modèle unidimensionnel simple et standardisé, une expression courante de l'oméga est :
+
+$$
+\omega
+=
+\frac{
+\left(
+\sum_i \lambda_i
+\right)^2
+}{
+\left(
+\sum_i \lambda_i
+\right)^2
++
+\sum_i \theta_i
+},
+$$
+
+où $\theta_i$ représente la variance unique ou résiduelle de l'item.
+
+L'oméga permet ainsi aux items de contribuer différemment au facteur commun, ce qui le relie plus directement au modèle factoriel que l'alpha.
+
+## Variance moyenne extraite
+
+Dans une formulation standardisée simple, l'AVE peut être calculée à partir des loadings :
+
+$$
+\operatorname{AVE}
+=
+\frac{
+\sum_{i=1}^{k}
+\lambda_i^2
+}{
+k
+}.
+$$
+
+Elle décrit la quantité moyenne de variance des indicateurs associée au facteur.
+
+Comme nous l'avons vu au chapitre consacré à la fiabilité et à la validité, elle constitue un indice supplémentaire et non une preuve autonome de validité convergente.
+
+## Bootstrap percentile
+
+Pour un loading $\lambda_{ij}$, le bootstrap fournit une distribution empirique :
+
+$$
+\lambda_{ij}^{*(1)},
+\lambda_{ij}^{*(2)},
+\ldots,
+\lambda_{ij}^{*(B)}.
+$$
+
+Un intervalle percentile à 95 % utilise directement les quantiles de cette distribution :
+
+$$
+IC_{95\%}
+=
+\left[
+Q_{.025},
+Q_{.975}
+\right].
+$$
+
+Cette construction explique pourquoi les intervalles bootstrap ne sont pas nécessairement symétriques autour du loading observé.
+
+Avant de calculer ces quantiles dans une AFE, les facteurs des réplications doivent être mis en correspondance avec ceux de la solution de référence, puisque leur ordre et leur signe peuvent changer.
+
+## Pour conclure l'appendice
+
+Les mathématiques de l'AFE permettent de comprendre plusieurs phénomènes rencontrés dans AnafacExp :
+
+- pourquoi l'AFE distingue variance commune et variance unique;
+- pourquoi une rotation peut modifier les loadings sans changer fondamentalement la solution reproduite;
+- pourquoi une rotation oblique exige de tenir compte de $\boldsymbol{\Phi}$;
+- pourquoi les résidus comparent la matrice observée et la matrice reproduite;
+- pourquoi ML permet certains diagnostics d'ajustement supplémentaires;
+- pourquoi alpha et oméga ne mesurent pas exactement la même chose;
+- et pourquoi les intervalles bootstrap peuvent être asymétriques.
+
+Il n'est pas nécessaire d'effectuer ces calculs à la main pour utiliser correctement l'AFE.
+
+Mais connaître leur logique permet de mieux comprendre **ce que l'application calcule et, surtout, ce que ses résultats permettent réellement de conclure**.

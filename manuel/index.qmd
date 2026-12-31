@@ -1,0 +1,107 @@
+::: {.content-hidden when-format="epub"}
+
+::: {.content-visible when-format="html"}
+
+![](cover.png){fig-align="center" width="78%"}
+
+:::
+
+:::                                           
+
+# Préface {.unnumbered}
+
+Ce manuel accompagne l'application interactive **AnafacExp** et propose une introduction progressive à l'analyse factorielle exploratoire (AFE). Son objectif principal n'est pas d'enseigner l'utilisation d'un logiciel particulier, mais de développer une compréhension suffisamment solide de l'AFE pour permettre de **choisir une analyse, examiner ses résultats et les interpréter avec discernement**.
+
+L'analyse factorielle exploratoire comporte en effet plusieurs décisions qui ne peuvent pas être réduites à l'application mécanique d'une règle : les données se prêtent-elles à une analyse factorielle? Combien de facteurs faut-il retenir? Quelle méthode d'extraction choisir? Faut-il permettre aux facteurs d'être corrélés? Quels loadings sont réellement informatifs? La solution obtenue est-elle suffisamment claire et stable pour être interprétée?
+
+Le manuel aborde ces questions en combinant les fondements statistiques, les conséquences pratiques des différents choix et leur interprétation.
+
+::: {.text-center}
+<a href="https://shiny.dcstats.org/AnafacExp" target="_blank"
+   style="display:inline-block;background:#185fa5;color:white;
+          padding:10px 28px;border-radius:25px;font-size:1.05rem;
+          font-weight:bold;text-decoration:none;margin:8px 0;">
+  🖥️ Ouvrir AnafacExp
+</a>
+:::
+
+## À qui s'adresse ce manuel ?
+
+Ce manuel s'adresse aux étudiants, chercheurs et praticiens en sciences humaines, sociales et de la santé qui souhaitent comprendre et utiliser l'analyse factorielle exploratoire.
+
+Il vise notamment à permettre de :
+
+- distinguer clairement l'analyse en composantes principales (ACP) de l'analyse factorielle exploratoire;
+- comprendre le modèle factoriel commun et les notions de facteur, loading, communalité et unicité;
+- évaluer si un ensemble de données se prête raisonnablement à une analyse factorielle;
+- déterminer un nombre plausible de facteurs à partir de plusieurs sources d'information;
+- comprendre les conséquences du choix d'une méthode d'extraction et d'une rotation;
+- interpréter une solution factorielle sans réduire l'analyse à une série de seuils automatiques;
+- examiner la fiabilité, la validité et la stabilité d'une solution;
+- comprendre le passage de l'exploration factorielle à une démarche confirmatoire.
+
+Une connaissance de base de la corrélation, de la variance et de l'interprétation de tableaux et de graphiques est utile. Les notions plus spécialisées sont introduites au moment où elles deviennent nécessaires.
+
+## Comment utiliser ce manuel ?
+
+Le manuel et **AnafacExp** remplissent des fonctions complémentaires.
+
+Le manuel développe les concepts, explique les choix méthodologiques et approfondit l'interprétation. L'application permet de manipuler ces concepts, de modifier les paramètres d'une analyse et d'observer immédiatement leurs conséquences.
+
+Une démarche particulièrement utile consiste donc à alterner entre les deux :
+
+1. comprendre une notion dans le manuel;
+2. l'explorer dans **AnafacExp**;
+3. modifier les choix analytiques ou les données;
+4. observer les conséquences sur les résultats;
+5. revenir au manuel pour approfondir leur interprétation.
+
+Les analyses peuvent naturellement être reproduites dans différents logiciels statistiques. Le logiciel constitue cependant un **outil de calcul** : l'objectif du manuel demeure de comprendre les décisions analytiques et de savoir interpréter leurs conséquences.
+
+## Structure du manuel
+
+Le manuel suit progressivement les principales étapes d'une analyse factorielle exploratoire.
+
+**Fondements.** Les premiers chapitres distinguent l'ACP de l'AFE et présentent le modèle factoriel commun, la variance commune et la variance unique.
+
+**Préparation et décisions analytiques.** Nous examinons ensuite l'adéquation des données, la détermination du nombre de facteurs, les méthodes d'extraction et les rotations.
+
+**Interprétation et évaluation.** Les chapitres suivants portent sur l'interprétation des loadings et des communalités, la fiabilité et la validité ainsi que l'incertitude des estimations à l'aide du bootstrap.
+
+**Mise en perspective.** Nous revenons ensuite sur les différences entre ACP et AFE et montrons comment une structure exploratoire peut conduire à une démarche factorielle confirmatoire.
+
+**Applications et synthèse.** Enfin, des analyses intégrées permettent de mettre en pratique l'ensemble de la démarche et d'en dégager les principaux principes.
+
+## Une analyse guidée par les données et par le sens
+
+Les méthodes statistiques fournissent des indices précieux, mais elles ne remplacent pas le jugement analytique. Un KMO, une analyse parallèle, un loading ou un indice d'ajustement ne constitue pas à lui seul une décision.
+
+Une solution factorielle convaincante doit être à la fois **statistiquement défendable et substantiellement interprétable**. Plusieurs solutions voisines peuvent parfois être compatibles avec les mêmes données. Dans ces situations, l'examen de la structure des loadings, des communalités, des associations multiples, de la stabilité des estimations et surtout du sens des facteurs devient essentiel.
+
+C'est cette manière de raisonner que le manuel cherche à développer.
+
+```{r}
+#| label: setup
+#| include: false
+source("_setup.R")
+```
+
+## Notations
+
+| Symbole | Signification |
+|---------|---------------|
+| $p$ | Nombre de variables observées |
+| $m$ | Nombre de facteurs communs |
+| $n$ | Nombre d'observations |
+| $\mathbf{X}$ | Matrice de données ($n \times p$) |
+| $\mathbf{R}$ | Matrice de corrélation ($p \times p$) |
+| $\boldsymbol{\Lambda}$ | Matrice des loadings ($p \times m$) |
+| $\lambda_{ij}$ | Loading de la variable $i$ sur le facteur $j$ |
+| $h_i^2$ | Communalité de la variable $i$ |
+| $u_i^2$ | Unicité de la variable $i$ |
+| $\boldsymbol{\Phi}$ | Matrice de corrélation entre les facteurs |
+| $\mathbf{F}$ | Matrice des scores factoriels |
+
+## Pour commencer
+
+Le chapitre suivant commence par une distinction fondamentale : **réduire un ensemble de variables et expliquer leur variance commune ne sont pas le même objectif**. Cette distinction permet de comprendre pourquoi l'ACP et l'AFE, malgré certaines ressemblances dans leurs résultats, répondent à des questions différentes.

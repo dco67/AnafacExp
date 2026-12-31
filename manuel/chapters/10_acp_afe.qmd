@@ -1,0 +1,801 @@
+# ACP et AFE — comparer les deux approches {#sec-acp-afe}
+
+```{r}
+#| label: setup
+#| include: false
+
+source("_setup.R")
+
+data(
+  bfi,
+  package = "psych"
+)
+
+vars <- c(
+  paste0("N", 1:5),
+  paste0("E", 1:5),
+  paste0("O", 1:5),
+  paste0("A", 1:5),
+  paste0("C", 1:5)
+)
+
+bfi_items <- bfi[, vars]
+
+bfi_items <- bfi_items[
+  complete.cases(bfi_items),
+]
+
+R_bfi <- cor(
+  bfi_items,
+  use = "complete.obs"
+)
+```
+
+::: {.callout-tip}
+## Objectifs d'apprentissage
+
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- Expliquer la différence de traitement de la diagonale de la matrice de corrélation entre l'ACP et l'AFE
+- Prédire dans quelles conditions l'ACP et l'AFE convergent ou divergent davantage
+- Expliquer pourquoi une forte ressemblance empirique entre les deux méthodes ne les rend pas conceptuellement équivalentes
+- Choisir entre ACP et AFE à partir de la question de recherche plutôt que de la ressemblance des résultats obtenus
+- Utiliser l'onglet **ACP vs AFE** et le mode **Composantes principales** d'AnafacExp pour comparer directement les deux approches
+:::
+
+::: {.callout-important}
+## Idée centrale
+
+L'ACP et l'AFE peuvent produire des résultats visuellement semblables parce qu'elles cherchent toutes deux une représentation de faible dimension d'un ensemble de variables corrélées. Elles diffèrent pourtant fondamentalement dans la variance qu'elles cherchent à représenter — totale pour l'ACP, commune pour l'AFE. Leur ressemblance empirique augmente avec la force de la structure commune (communalités élevées), mais ne les rend jamais conceptuellement interchangeables : le choix doit rester guidé par la question de recherche, pas par la proximité numérique des résultats.
+:::
+
+::: {.callout-warning}
+## Pièges classiques
+
+- Traiter l'AFE comme une « version améliorée » de l'ACP sur une même échelle de qualité
+- Conclure que deux méthodes sont équivalentes parce qu'elles produisent des résultats numériquement proches
+- Interpréter des composantes ACP comme si elles étaient des facteurs latents communs
+- Oublier que le passage à « Composantes principales » dans AnafacExp change le sens des quantités affichées
+- Choisir entre ACP et AFE selon la méthode la plus familière plutôt que selon l'objectif de l'analyse
+:::
+
+## Pourquoi revenir sur la distinction ACP–AFE ?
+
+Le premier chapitre a présenté l'ACP et l'AFE comme deux réponses différentes à un même problème général : représenter un ensemble de variables à l'aide d'un nombre plus petit de dimensions.
+
+À ce stade du manuel, nous pouvons aller plus loin. Nous connaissons maintenant le modèle factoriel commun, les communalités, les méthodes d'extraction, les rotations et les loadings. Il devient donc possible de voir **concrètement** pourquoi deux analyses qui produisent des tableaux d'apparence similaire ne répondent pas exactement à la même question.
+
+L'objectif de ce chapitre n'est pas d'opposer une « bonne » méthode à une « mauvaise ». Il est de comprendre ce qui change lorsque l'on choisit de **résumer la variance totale** des variables ou de **modéliser leur variance commune**.
+
+::: {.callout-note icon=false}
+## 🖥️ Dans AnafacExp
+
+AnafacExp possède un onglet **🔁 ACP vs AFE** consacré précisément à cette comparaison (@fig-app-acp-vs-afe).
+
+L'application permet d'examiner les deux approches sur **les mêmes données**. C'est la meilleure manière de comprendre leurs ressemblances et leurs différences : les variables ne changent pas, mais la question analytique posée n'est plus la même.
+:::
+
+![Comparaison côte à côte de l'ACP et de l'AFE dans AnafacExp : loadings, communalités comparées et variance représentée.](images/fig10_1.png){#fig-app-acp-vs-afe}
+
+## Deux objectifs différents
+
+L'ACP cherche à construire des composantes qui résument efficacement les variables observées. Chaque composante est une combinaison linéaire des variables originales, choisie de manière à représenter une quantité importante de leur variance totale.
+
+L'AFE cherche plutôt à représenter les corrélations entre les variables par un ensemble plus petit de facteurs communs. Elle distingue donc la variance attribuée à cette structure commune de ce qui demeure propre à chaque variable.
+
+Cette différence peut être résumée ainsi :
+
+```{r}
+#| label: tbl-philosophie
+#| echo: false
+#| tbl-cap: "ACP et AFE : deux questions analytiques"
+
+data.frame(
+  Dimension = c(
+    "Question principale",
+    "Variance au centre de l'analyse",
+    "Dimensions obtenues",
+    "Variance propre aux variables",
+    "Usage typique"
+  ),
+  ACP = c(
+    "Comment résumer efficacement les variables ?",
+    "Variance totale",
+    "Composantes",
+    "Incluse dans la construction des composantes",
+    "Réduction dimensionnelle, scores synthétiques, visualisation"
+  ),
+  AFE = c(
+    "Quelle structure commune relie les variables ?",
+    "Variance commune",
+    "Facteurs communs",
+    "Distinguée de la variance commune",
+    "Exploration de construits latents et de structures d'échelles"
+  ),
+  check.names = FALSE
+) |>
+  afe_kable()
+```
+
+Les deux approches peuvent parfois conduire à des regroupements très similaires. Cela ne les rend pas conceptuellement interchangeables : elles peuvent arriver à des représentations proches en poursuivant des objectifs différents.
+
+## Le rôle de la diagonale de la matrice de corrélation
+
+La différence devient particulièrement visible lorsque l'on examine la diagonale de la matrice de corrélation.
+
+Dans une ACP fondée sur des variables standardisées, chaque variable entre avec sa variance totale :
+
+$$
+r_{ii} = 1.
+$$
+
+Dans une AFE, la diagonale pertinente pour l'extraction repose sur les **communalités estimées** :
+
+$$
+r_{ii} \longrightarrow h_i^2.
+$$
+
+La partie :
+
+$$
+u_i^2 = 1 - h_i^2
+$$
+
+demeure propre à la variable et n'est pas attribuée aux facteurs communs.
+
+```{r}
+#| label: fig-diagonale
+#| echo: false
+#| fig-cap: "Traitement de la diagonale : l'ACP travaille avec la variance totale, tandis que l'AFE distingue la part commune estimée."
+#| fig-height: 5
+
+R_ex <- R_bfi[
+  1:6,
+  1:6
+]
+
+h2_ex <- psych::fa(
+  R_ex,
+  nfactors = 1,
+  fm = "pa",
+  n.obs = nrow(
+    bfi_items
+  )
+)$communality
+
+df_diag <- data.frame(
+  Item = colnames(
+    R_ex
+  ),
+  ACP = 1,
+  AFE = round(
+    h2_ex,
+    3
+  )
+)
+
+df_long <- tidyr::pivot_longer(
+  df_diag,
+  c(
+    "ACP",
+    "AFE"
+  ),
+  names_to = "Approche",
+  values_to = "Valeur"
+)
+
+df_long$Item <- factor(
+  df_long$Item,
+  levels = rev(
+    colnames(
+      R_ex
+    )
+  )
+)
+
+ggplot(
+  df_long,
+  aes(
+    x = Valeur,
+    y = Item,
+    shape = Approche
+  )
+) +
+  geom_point(
+    size = 4,
+    position = position_dodge(
+      width = 0.45
+    )
+  ) +
+  geom_segment(
+    data = df_diag,
+    aes(
+      x = AFE,
+      xend = ACP,
+      y = Item,
+      yend = Item
+    ),
+    inherit.aes = FALSE,
+    color = col_gris,
+    linewidth = 0.8
+  ) +
+  labs(
+    title = "Variance totale et variance commune",
+    subtitle = "ACP = 1 ; AFE = communalité estimée",
+    x = "Valeur",
+    y = NULL,
+    shape = NULL
+  ) +
+  xlim(
+    0,
+    1.05
+  ) +
+  theme_afe(
+    base_size = 15
+  )
+```
+
+Cette figure permet de comprendre pourquoi les résultats peuvent diverger davantage pour certaines variables. Lorsque la communalité est loin de 1, l'AFE traite une quantité de variance commune sensiblement plus petite que la variance totale utilisée en ACP.
+
+## Comparer les deux analyses sur le BFI
+
+Appliquons maintenant les deux approches aux mêmes 25 items du BFI, en conservant cinq dimensions et la même rotation orthogonale pour faciliter la comparaison.
+
+```{r}
+#| label: comparer-solutions
+#| echo: false
+
+res_acp <- psych::principal(
+  bfi_items,
+  nfactors = 5,
+  rotate = "varimax"
+)
+
+res_afe <- psych::fa(
+  bfi_items,
+  nfactors = 5,
+  fm = "pa",
+  rotate = "varimax",
+  missing = TRUE
+)
+```
+
+Nous avons volontairement fixé ici le même nombre de dimensions et la même rotation. Le but n'est donc pas de comparer toute la démarche de sélection du modèle, mais d'isoler l'effet du choix **ACP ou AFE**.
+
+## Comparaison des quantités représentées pour chaque variable
+
+Les deux fonctions fournissent une quantité appelée `communality`, mais il faut interpréter cette valeur dans le contexte de l'approche utilisée.
+
+En AFE, la communalité représente directement la part de variance de la variable associée aux facteurs communs retenus. En ACP, la quantité correspondante décrit plutôt la part de variance de la variable représentée par les composantes conservées.
+
+```{r}
+#| label: tbl-communalites-compare
+#| echo: false
+#| tbl-cap: "Part de variance représentée par les cinq dimensions — ACP et AFE"
+
+df_h2 <- data.frame(
+  Variable = names(
+    res_acp$communality
+  ),
+  ACP = round(
+    res_acp$communality,
+    3
+  ),
+  AFE = round(
+    res_afe$communality,
+    3
+  ),
+  Différence = round(
+    res_acp$communality -
+      res_afe$communality,
+    3
+  ),
+  check.names = FALSE
+)
+
+afe_kable(
+  df_h2
+)
+```
+
+Il serait trompeur de conclure simplement que l'ACP « surestime » la communalité. Les deux colonnes ne représentent pas exactement le même objet conceptuel.
+
+La comparaison montre plutôt que l'ACP peut attribuer aux composantes une part plus importante de la variance observée parce qu'elle travaille avec la variance totale, alors que l'AFE cherche spécifiquement à isoler ce qui peut être associé aux facteurs communs.
+
+## Voir la différence variable par variable
+
+```{r}
+#| label: fig-communalites
+#| echo: false
+#| fig-cap: "Comparaison de la part de variance représentée par l'ACP et l'AFE sur les mêmes variables."
+#| fig-height: 7
+
+ggplot(
+  df_h2,
+  aes(
+    x = AFE,
+    y = ACP,
+    label = Variable
+  )
+) +
+  geom_abline(
+    intercept = 0,
+    slope = 1,
+    linetype = "dashed",
+    color = col_gris
+  ) +
+  geom_point(
+    size = 3.5
+  ) +
+  ggrepel::geom_text_repel(
+    size = 4,
+    max.overlaps = 25
+  ) +
+  labs(
+    title = "Variance représentée : ACP et AFE",
+    subtitle = "La diagonale correspond à des valeurs identiques dans les deux approches",
+    x = "AFE",
+    y = "ACP"
+  ) +
+  coord_fixed(
+    xlim = c(
+      0,
+      1
+    ),
+    ylim = c(
+      0,
+      1
+    )
+  ) +
+  theme_afe(
+    base_size = 15
+  )
+```
+
+Les variables proches de la diagonale sont représentées de manière assez similaire par les deux analyses. Celles qui s'en éloignent davantage montrent que le choix entre variance totale et variance commune a une conséquence plus visible.
+
+Cette représentation est particulièrement utile parce qu'elle montre que la différence ACP–AFE n'est pas nécessairement uniforme pour toutes les variables.
+
+## Comparaison des loadings
+
+Les loadings produits par les deux méthodes peuvent aussi être comparés.
+
+```{r}
+#| label: fig-loadings-compare
+#| echo: false
+#| fig-cap: "Comparaison des loadings du premier axe dans les solutions ACP et AFE."
+#| fig-height: 7
+
+df_lam <- data.frame(
+  Variable = vars,
+  ACP = as.vector(
+    res_acp$loadings[, 1]
+  ),
+  AFE = as.vector(
+    res_afe$loadings[, 1]
+  )
+)
+
+ggplot(
+  df_lam,
+  aes(
+    x = AFE,
+    y = ACP,
+    label = Variable
+  )
+) +
+  geom_abline(
+    intercept = 0,
+    slope = 1,
+    linetype = "dashed",
+    color = col_gris
+  ) +
+  geom_point(
+    size = 3.5
+  ) +
+  ggrepel::geom_text_repel(
+    size = 4,
+    max.overlaps = 25
+  ) +
+  labs(
+    title = "Loadings : ACP et AFE",
+    subtitle = "Premier axe de la solution à cinq dimensions",
+    x = "Loading AFE",
+    y = "Loading ACP"
+  ) +
+  coord_fixed(
+    xlim = c(
+      -1,
+      1
+    ),
+    ylim = c(
+      -1,
+      1
+    )
+  ) +
+  theme_afe(
+    base_size = 15
+  )
+```
+
+Lorsque les points se situent près de la diagonale, l'organisation des loadings est très semblable. Cela explique pourquoi, dans certaines applications, ACP et AFE peuvent conduire à une interprétation substantielle voisine.
+
+Mais cette proximité empirique ne transforme pas l'une en l'autre. La question demeure : **cherchons-nous des composantes synthétiques ou des facteurs communs ?**
+
+## Quand les résultats se ressemblent-ils davantage ?
+
+Les différences entre ACP et AFE tendent à être moins visibles lorsque les variables sont fortement représentées par une structure commune. Dans ce cas, la variance unique constitue une part relativement faible de la variance totale, et les deux approches travaillent donc avec des quantités qui deviennent plus proches.
+
+Lorsque la variance unique occupe une place plus importante, la différence entre variance totale et variance commune devient plus substantielle. Les loadings et les proportions de variance représentée peuvent alors diverger davantage.
+
+Ce principe est plus utile qu'un seuil rigide sur les communalités. Il permet de comprendre **pourquoi** les méthodes convergent ou divergent plutôt que d'appliquer une règle du type « au-dessus de telle valeur, peu importe la méthode ».
+
+## Une expérience avec des données simulées
+
+AnafacExp permet justement de manipuler directement la force de la structure factorielle. Nous pouvons reproduire cette idée avec une petite simulation : augmenter progressivement les loadings primaires revient généralement à augmenter la part de variance commune.
+
+```{r}
+#| label: fig-convergence
+#| echo: false
+#| cache: true
+#| fig-cap: "Similarité entre les loadings ACP et AFE lorsque la structure factorielle simulée devient plus forte."
+#| fig-height: 6
+
+sim_factoriel <- function(
+  n,
+  nf,
+  ni,
+  fc,
+  cl = 0.05,
+  seed = 42
+) {
+
+  set.seed(
+    seed
+  )
+
+  p <- nf * ni
+
+  Lambda <- matrix(
+    cl,
+    nrow = p,
+    ncol = nf
+  )
+
+  for (
+    j in seq_len(nf)
+  ) {
+
+    ind <- (
+      (j - 1) * ni + 1
+    ):(
+      j * ni
+    )
+
+    Lambda[
+      ind,
+      j
+    ] <- fc
+  }
+
+  comm <- rowSums(
+    Lambda^2
+  )
+
+  err_sd <- sqrt(
+    pmax(
+      1 - comm,
+      0.05
+    )
+  )
+
+  F <- matrix(
+    rnorm(
+      n * nf
+    ),
+    nrow = n,
+    ncol = nf
+  )
+
+  E <- matrix(
+    rnorm(
+      n * p
+    ),
+    nrow = n,
+    ncol = p
+  )
+
+  E <- sweep(
+    E,
+    2,
+    err_sd,
+    "*"
+  )
+
+  X <- F %*%
+    t(
+      Lambda
+    ) +
+    E
+
+  as.data.frame(
+    X
+  )
+}
+
+forces <- c(
+  0.35,
+  0.50,
+  0.65,
+  0.80
+)
+
+resultats <- do.call(
+  rbind,
+  lapply(
+    forces,
+    function(fc) {
+
+      df_sim <- sim_factoriel(
+        n = 500,
+        nf = 3,
+        ni = 5,
+        fc = fc,
+        cl = 0.05,
+        seed = 42
+      )
+
+      r_acp <- psych::principal(
+        df_sim,
+        nfactors = 3,
+        rotate = "varimax"
+      )
+
+      r_afe <- psych::fa(
+        df_sim,
+        nfactors = 3,
+        fm = "pa",
+        rotate = "varimax",
+        missing = TRUE
+      )
+
+      lam_acp <- as.vector(
+        r_acp$loadings
+      )
+
+      lam_afe <- as.vector(
+        r_afe$loadings
+      )
+
+      data.frame(
+        Loading_primaire = fc,
+        Similarité = cor(
+          lam_acp,
+          lam_afe
+        ),
+        Différence_moyenne = mean(
+          abs(
+            lam_acp -
+              lam_afe
+          )
+        )
+      )
+    }
+  )
+)
+
+ggplot(
+  resultats,
+  aes(
+    x = Loading_primaire,
+    y = Similarité
+  )
+) +
+  geom_line(
+    linewidth = 1.2
+  ) +
+  geom_point(
+    size = 4
+  ) +
+  ylim(
+    0,
+    1
+  ) +
+  labs(
+    title = "Convergence empirique entre ACP et AFE",
+    subtitle = "Une structure commune plus forte tend à rapprocher leurs loadings",
+    x = "Loading primaire simulé",
+    y = "Corrélation entre les loadings ACP et AFE"
+  ) +
+  theme_afe(
+    base_size = 15
+  )
+```
+
+La figure illustre une tendance générale, non une loi universelle. Lorsque la structure commune devient plus forte, les deux représentations peuvent devenir très semblables. D'autres caractéristiques des données — taille d'échantillon, associations secondaires, nombre de facteurs et rotation — influencent également la comparaison.
+
+## L'ACP n'est pas une « mauvaise AFE »
+
+Une erreur fréquente consiste à placer les deux méthodes sur une échelle où l'AFE serait simplement une version plus sophistiquée ou plus correcte de l'ACP.
+
+Ce n'est pas la bonne manière de penser leur relation.
+
+Si l'objectif est de créer quelques indices synthétiques résumant efficacement un grand ensemble de variables, l'ACP peut être exactement la méthode recherchée. Dans ce cas, le fait qu'elle travaille avec la variance totale est une caractéristique cohérente avec son objectif.
+
+Si l'objectif est d'examiner une structure de variables latentes communes, l'AFE correspond mieux à la question posée parce qu'elle distingue explicitement variance commune et variance unique.
+
+::: {.callout-tip}
+## Le choix dépend de la question
+
+Ne demandez pas :
+
+> *Quelle méthode est la meilleure ?*
+
+Demandez :
+
+> *Est-ce que je veux résumer mes variables ou comprendre leur structure commune ?*
+
+La réponse à cette question oriente beaucoup plus clairement le choix entre ACP et AFE.
+:::
+
+## Questionnaire et structure latente
+
+Dans le développement d'un questionnaire, on souhaite généralement savoir si plusieurs items peuvent être compris comme les manifestations d'un nombre plus petit de dimensions communes.
+
+Dans cette situation, l'AFE est naturellement plus proche de la question théorique posée. Elle permet d'examiner les loadings, les communalités, les relations entre facteurs et la structure des résidus dans un véritable modèle factoriel commun.
+
+L'ACP peut néanmoins rester utile comme **comparaison pédagogique ou descriptive**. Voir que les deux méthodes donnent des résultats très proches ou, au contraire, sensiblement différents aide à comprendre le rôle de la variance unique.
+
+## Le lien avec AnafacExp
+
+AnafacExp a volontairement conservé l'ACP dans l'application, même si le cœur de l'outil porte sur l'analyse factorielle exploratoire. Cette présence est pédagogique : elle permet d'effectuer la comparaison sur les mêmes données sans changer d'environnement.
+
+::: {.callout-note icon=false}
+## 🖥️ Deux façons de comparer dans AnafacExp
+
+Vous pouvez d'abord utiliser l'onglet **🔁 ACP vs AFE**, qui place directement certains résultats des deux méthodes côte à côte.
+
+Vous pouvez aussi sélectionner **Composantes principales** dans le menu **Méthode d'extraction** de **Analyse**. L'interface utilise alors le même espace général de résultats, ce qui permet de comparer plus facilement le mode ACP à la solution AFE étudiée précédemment.
+
+Lorsque vous passez en ACP, rappelez-vous toutefois que les mots et les quantités changent de sens : on parle alors de **composantes** et de **variance expliquée**, et non de facteurs communs et de variance commune.
+:::
+
+## Une comparaison systématique dans l'application
+
+Pour apprendre réellement la différence, il est préférable de modifier une seule chose à la fois.
+
+Dans AnafacExp, choisissez un jeu de données et construisez d'abord une solution AFE raisonnable. Notez les principaux loadings, les communalités et l'organisation générale des dimensions.
+
+Passez ensuite à **🔁 ACP vs AFE** ou sélectionnez **Composantes principales**. Comparez les résultats sans modifier le nombre de dimensions.
+
+Repérez d'abord ce qui reste semblable, puis cherchez ce qui change. Les différences les plus intéressantes concernent souvent les variables dont la communalité AFE est relativement faible ou dont la structure de loadings est moins nette.
+
+## Ce qu'il faut retenir
+
+L'ACP et l'AFE peuvent produire des résultats visuellement semblables parce qu'elles cherchent toutes deux une représentation de faible dimension d'un ensemble de variables corrélées.
+
+Leur différence fondamentale concerne toutefois la variance qu'elles cherchent à représenter. L'ACP travaille avec la variance totale et construit des composantes synthétiques. L'AFE distingue la variance commune de la variance unique et estime des facteurs communs.
+
+Lorsque la structure commune est forte, les solutions peuvent devenir très proches. Lorsque plusieurs variables contiennent beaucoup de variance unique, les différences deviennent généralement plus importantes.
+
+La proximité numérique des résultats ne doit donc pas décider du choix de méthode. **La question de recherche doit venir en premier.**
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est problématique | Ce qu'il faut faire à la place |
+|---|---|---|
+| Traiter l'AFE comme une version plus sophistiquée de l'ACP | Ce ne sont pas deux points sur une même échelle de qualité, mais deux objectifs différents | Choisir selon l'objectif : résumer (ACP) ou modéliser une structure commune (AFE) |
+| Conclure à l'équivalence des méthodes à partir d'une ressemblance numérique | Une similarité empirique ne change pas ce que chaque méthode représente conceptuellement | Se rappeler que la question de recherche détermine le choix, pas la proximité des résultats |
+| Interpréter des composantes ACP comme des facteurs latents communs | L'ACP ne distingue pas variance commune et variance unique | Réserver le vocabulaire de « facteur latent » à un véritable modèle factoriel (AFE) |
+| Oublier que « Composantes principales » change le sens des quantités affichées dans AnafacExp | Les mots (composantes, variance expliquée) ne signifient plus la même chose qu'en AFE | Vérifier quel mode est actif avant d'interpréter les résultats |
+| Choisir une méthode par habitude plutôt que par objectif | Le choix a des conséquences interprétatives importantes | Revenir systématiquement à la question : résumer, ou comprendre une structure commune ? |
+
+## Quiz
+
+::: {.callout-note}
+## Question 1 (numérique)
+
+Dans une ACP fondée sur des variables standardisées, quelle valeur occupe la diagonale de la matrice de corrélation analysée ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**1.** Chaque variable entre dans l'ACP avec sa variance totale. En AFE, cette même diagonale est plutôt remplacée par les communalités estimées ($h_i^2 \leq 1$).
+:::
+
+::: {.callout-note}
+## Question 2 (vrai ou faux)
+
+Vrai ou faux : lorsque les communalités sont élevées, l'ACP et l'AFE ont tendance à produire des résultats plus proches.
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**Vrai.** Lorsque la communalité approche 1, l'écart entre la variance totale (utilisée par l'ACP) et la variance commune (utilisée par l'AFE) devient minime pour cette variable, ce qui rapproche les deux représentations.
+:::
+
+::: {.callout-note}
+## Question 3 (diagnostic de scénario)
+
+Une analyse ACP et une analyse AFE sur les mêmes 20 items produisent des regroupements de variables presque identiques. Un étudiant en conclut que les deux méthodes sont interchangeables. Que lui répondez-vous ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+Une forte ressemblance empirique montre seulement que, dans ces données précises, les deux approches convergent vers une représentation proche — probablement parce que les communalités sont élevées. Cela ne change rien au fait qu'elles continuent de traiter la variance différemment et de répondre à des objectifs analytiques distincts. Deux méthodes peuvent produire des résultats semblables sans être conceptuellement équivalentes.
+:::
+
+## Exercices
+
+**Exercice 10.1.** Dans AnafacExp, chargez le BFI et examinez une solution à cinq dimensions dans **🔁 ACP vs AFE**.
+
+Repérez trois variables pour lesquelles les résultats ACP et AFE sont relativement proches et trois variables pour lesquelles la différence est plus importante. Examinez leurs communalités AFE. Voyez-vous une relation entre la qualité de représentation commune d'une variable et l'ampleur de la différence entre les deux méthodes ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 10.1
+
+Lorsque la communalité AFE est relativement élevée, une grande partie de la variance de la variable appartient déjà à la structure commune. L'écart entre la variance totale utilisée par l'ACP et la variance commune utilisée par l'AFE devient alors moins important.
+
+Lorsque la communalité est plus faible, la variance unique occupe davantage de place. Les deux méthodes peuvent donc produire des quantités et des loadings plus différents.
+
+Il s'agit d'une tendance générale à examiner, non d'une frontière définie par un seuil particulier.
+:::
+
+**Exercice 10.2.** Utilisez **Données simulées** dans AnafacExp. Générez d'abord une structure avec des loadings primaires relativement faibles, puis une autre avec des loadings plus élevés, en conservant le reste des paramètres aussi constant que possible.
+
+Comparez ACP et AFE dans les deux conditions. Dans laquelle les solutions vous semblent-elles les plus semblables ? Expliquez pourquoi.
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 10.2
+
+Lorsque les loadings primaires sont élevés, les variables partagent généralement une proportion plus importante de variance avec leur facteur. La variance commune représente alors une plus grande part de la variance totale.
+
+Il est donc fréquent que les solutions ACP et AFE deviennent plus proches dans cette condition.
+
+Avec des loadings plus faibles, la variance unique devient relativement plus importante et les différences conceptuelles entre les deux approches deviennent plus visibles dans les résultats.
+:::
+
+**Exercice 10.3.** Un chercheur souhaite réduire 40 indicateurs socioéconomiques à cinq indices synthétiques qui seront ensuite utilisés comme prédicteurs dans une autre analyse.
+
+Expliquez pourquoi l'ACP pourrait être appropriée même si ce manuel est principalement consacré à l'AFE.
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 10.3
+
+L'objectif du chercheur est avant tout la réduction dimensionnelle : remplacer un grand nombre de variables par quelques combinaisons synthétiques conservant une part importante de l'information.
+
+Il ne cherche pas nécessairement à interpréter les cinq dimensions comme des facteurs latents communs responsables de la covariance entre les indicateurs.
+
+Dans ce contexte, l'ACP correspond directement à la question posée.
+:::
+
+**Exercice 10.4.** Un autre chercheur possède 20 items destinés à mesurer l'anxiété sociale, l'évitement et la peur de l'évaluation. Il utilise une ACP à trois composantes et conclut que son instrument comporte « trois facteurs latents ».
+
+Quel est le problème principal de cette conclusion ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 10.4
+
+L'ACP a permis d'identifier trois composantes synthétiques, mais elle n'a pas estimé un modèle factoriel commun distinguant variance commune et variance unique.
+
+Le chercheur peut décrire les trois composantes obtenues, mais il ne devrait pas les interpréter automatiquement comme des facteurs latents au sens de l'AFE.
+
+Si sa question porte réellement sur la structure latente commune des items, une AFE est davantage alignée sur son objectif.
+:::
+
+**Exercice 10.5.** Deux analyses, l'une ACP et l'autre AFE, produisent presque les mêmes regroupements de variables.
+
+Un étudiant conclut : « cela prouve que les deux méthodes sont équivalentes ». Expliquez pourquoi cette conclusion est incorrecte.
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 10.5
+
+Une forte ressemblance empirique montre seulement que, dans ces données, les deux approches conduisent à une représentation proche.
+
+Elles continuent pourtant de traiter la variance différemment et de répondre à des objectifs analytiques distincts.
+
+Deux méthodes peuvent produire des résultats semblables sans être conceptuellement équivalentes. Le choix doit donc rester fondé sur la question de recherche et non uniquement sur la proximité numérique des résultats.
+:::

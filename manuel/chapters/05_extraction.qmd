@@ -1,0 +1,633 @@
+# Méthodes d'extraction {#sec-extraction}
+
+```{r}
+#| label: setup
+#| include: false
+
+source("_setup.R")
+
+data(
+  bfi,
+  package = "psych"
+)
+
+vars <- c(
+  paste0("N", 1:5),
+  paste0("E", 1:5),
+  paste0("O", 1:5),
+  paste0("A", 1:5),
+  paste0("C", 1:5)
+)
+
+bfi_items <- bfi[, vars]
+
+bfi_items <- bfi_items[
+  complete.cases(bfi_items),
+]
+
+R_bfi <- cor(
+  bfi_items,
+  use = "complete.obs"
+)
+```
+
+::: {.callout-tip}
+## Objectifs d'apprentissage
+
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- Distinguer l'objectif de l'extraction de celui de la rotation
+- Expliquer le principe de Principal Axis Factoring, du maximum de vraisemblance, de ULS et de WLS
+- Expliquer pourquoi les indices d'ajustement (χ², RMSEA, CFI, TLI) ne sont disponibles qu'avec le maximum de vraisemblance dans AnafacExp
+- Comparer plusieurs méthodes d'extraction sur les mêmes données afin d'évaluer la robustesse d'une solution
+- Justifier le choix d'une méthode d'extraction à partir des caractéristiques des données plutôt que du résultat obtenu
+:::
+
+::: {.callout-important}
+## Idée centrale
+
+Les méthodes d'extraction (PAF, ML, ULS, WLS) optimisent des critères mathématiques différents pour estimer le même modèle factoriel commun. Avec des données bien structurées, elles convergent souvent vers des solutions très proches ; lorsqu'elles divergent, cette divergence est elle-même informative sur la solidité de la structure. Le choix d'une méthode doit être justifié par les caractéristiques des données et l'objectif de l'analyse — jamais simplement parce qu'elle produit les indices les plus favorables.
+:::
+
+::: {.callout-warning}
+## Pièges classiques
+
+- Choisir une méthode d'extraction parce qu'elle donne les indices les plus flatteurs, plutôt que pour des raisons méthodologiques
+- Interpréter l'absence de RMSEA/CFI/TLI sous PAF, ULS ou WLS comme un signe d'erreur ou d'analyse incomplète
+- Attribuer à la méthode d'extraction un changement qui provient en réalité de la rotation
+- Sélectionner « composantes principales » dans le menu d'extraction en croyant réaliser une AFE
+- Appliquer le maximum de vraisemblance sans se soucier de la plausibilité de la normalité multivariée sous-jacente
+:::
+
+## Après le nombre de facteurs : comment les extraire ?
+
+Une fois qu'un nombre plausible de facteurs a été retenu, une nouvelle décision apparaît : **comment estimer la solution factorielle ?** L'extraction consiste à déterminer les loadings et les communalités qui permettent de représenter aussi fidèlement que possible la structure commune des corrélations observées.
+
+Plusieurs méthodes d'extraction peuvent répondre à cette question. Elles reposent sur des critères d'estimation différents et ne possèdent pas exactement les mêmes exigences. Avec des données bien structurées et un échantillon suffisamment informatif, elles produisent souvent des solutions assez proches. Leurs différences deviennent davantage visibles lorsque les données sont difficiles : petit échantillon, communalités faibles, distributions non normales ou structure factorielle complexe.
+
+Le choix d'une méthode ne doit donc pas être considéré comme un détail purement informatique. Il détermine la manière dont la solution est estimée et, dans certains cas, les diagnostics supplémentaires qui pourront être obtenus.
+
+::: {.callout-note icon=false}
+## 🖥️ Dans AnafacExp
+
+Dans **Analyse**, le sidebar contient le menu **Méthode d'extraction**. Pour une AFE, AnafacExp propose :
+
+- **Principal Axis (`pa`)**;
+- **Maximum Likelihood (`ml`)**;
+- **ULS (`uls`)**;
+- **WLS (`wls`)**.
+
+Le même menu permet également de sélectionner les **composantes principales**. Cette dernière option correspond toutefois à une ACP et non à une méthode d'extraction factorielle. Elle est présente dans AnafacExp afin de permettre une comparaison directe entre les deux approches.
+:::
+
+## Ce qui distingue l'AFE de l'ACP
+
+Avant de comparer les méthodes d'extraction, il faut revenir à une distinction introduite dans les premiers chapitres. L'ACP travaille avec la variance totale des variables, alors que l'AFE cherche à représenter leur **variance commune**.
+
+Cette différence apparaît notamment dans le traitement de la diagonale de la matrice de corrélation. En ACP, la diagonale contient des 1 parce que toute la variance standardisée de chaque variable entre dans l'analyse. Dans une AFE, les communalités sont estimées afin de représenter la part de variance associée aux facteurs communs.
+
+```{r}
+#| label: tbl-diag
+#| echo: false
+#| tbl-cap: "Différence fondamentale entre ACP et AFE dans le traitement de la variance"
+
+data.frame(
+  Approche = c(
+    "ACP",
+    "AFE"
+  ),
+  `Variance considérée` = c(
+    "Variance totale",
+    "Variance commune"
+  ),
+  Diagonale = c(
+    "1",
+    "Communalités estimées"
+  ),
+  Objectif = c(
+    "Résumer les variables",
+    "Estimer une structure factorielle commune"
+  ),
+  check.names = FALSE
+) |>
+  afe_kable()
+```
+
+Cette distinction explique pourquoi l'ACP ne doit pas être choisie simplement parce qu'elle produit elle aussi des loadings et une représentation en dimensions. Le choix entre ACP et AFE dépend d'abord de l'objectif de l'analyse; le choix de la méthode d'extraction intervient **ensuite**, une fois la décision de réaliser une AFE prise.
+
+## Principal Axis Factoring
+
+Le **Principal Axis Factoring**, ou PAF, cherche à extraire les facteurs à partir de la variance commune des variables. Dans AnafacExp, cette méthode correspond au choix **Principal Axis (`pa`)**.
+
+Le principe est itératif. On commence par obtenir une première estimation des communalités. Ces valeurs remplacent les 1 sur la diagonale de la matrice de corrélation, puis une solution factorielle est estimée. Les communalités sont ensuite recalculées à partir des loadings obtenus et le processus est répété jusqu'à ce que les changements deviennent suffisamment faibles.
+
+On peut résumer la logique ainsi :
+
+1. obtenir des estimations initiales des communalités;
+2. extraire les facteurs à partir de la matrice modifiée;
+3. recalculer les communalités;
+4. répéter jusqu'à convergence.
+
+L'intérêt pédagogique du PAF est que son raisonnement correspond directement au modèle factoriel commun : on cherche progressivement à isoler la partie des variables qui peut être représentée par des facteurs partagés.
+
+::: {.callout-note icon=false}
+## 📘 Pourquoi utiliser PAF ?
+
+PAF est fréquemment utilisé lorsque l'objectif principal est exploratoire et que l'on ne souhaite pas imposer l'hypothèse de normalité multivariée nécessaire à l'interprétation inférentielle du maximum de vraisemblance.
+
+Il constitue donc un point de départ raisonnable dans de nombreuses situations, mais ce n'est pas une règle universelle. Le choix doit rester lié aux caractéristiques des données et à l'objectif de l'analyse.
+:::
+
+```{r}
+#| label: tbl-fa-pa
+#| tbl-cap: "Solution à cinq facteurs obtenue par Principal Axis — BFI"
+#| echo: false
+
+res_pa <- psych::fa(
+  bfi_items,
+  nfactors = 5,
+  fm = "pa",
+  rotate = "none",
+  missing = TRUE
+)
+
+data.frame(
+  Méthode = "Principal Axis",
+  `Communalité moyenne` = round(
+    mean(
+      res_pa$communality
+    ),
+    3
+  ),
+  `RMS des résidus` = round(
+    res_pa$rms,
+    4
+  ),
+  check.names = FALSE
+) |>
+  afe_kable(
+  )
+```
+
+Le tableau ne doit pas être interprété comme une note attribuée à la méthode. Il décrit simplement certaines caractéristiques de la solution obtenue avec le BFI. L'intérêt réel apparaîtra lorsqu'on comparera cette solution à celles produites par les autres méthodes.
+
+## Maximum de vraisemblance
+
+Le **maximum de vraisemblance**, ou ML (*Maximum Likelihood*), adopte une approche différente. Il cherche les paramètres du modèle factoriel qui rendent la matrice observée la plus plausible sous les hypothèses du modèle.
+
+Pour une représentation factorielle générale,
+
+$$
+\boldsymbol{\Sigma}
+=
+\boldsymbol{\Lambda}
+\boldsymbol{\Phi}
+\boldsymbol{\Lambda}^{\top}
++
+\boldsymbol{\Psi},
+$$
+
+où $\boldsymbol{\Lambda}$ contient les loadings, $\boldsymbol{\Phi}$ décrit les corrélations entre facteurs et $\boldsymbol{\Psi}$ contient les unicités.
+
+L'un des principaux intérêts de ML est qu'il fournit une base probabiliste permettant d'obtenir des **indices d'ajustement du modèle**. Il devient alors possible d'examiner non seulement les loadings et les communalités, mais également dans quelle mesure la solution factorielle reproduit globalement la structure observée.
+
+```{r}
+#| label: tbl-fa-ml
+#| tbl-cap: "Quelques indices disponibles avec l'extraction ML — BFI"
+#| echo: false
+
+res_ml <- psych::fa(
+  bfi_items,
+  nfactors = 5,
+  fm = "ml",
+  rotate = "none",
+  missing = TRUE
+)
+
+rmsea_ml <- res_ml$RMSEA
+
+data.frame(
+  Indice = c(
+    "χ²",
+    "Degrés de liberté",
+    "Valeur de p",
+    "RMSEA",
+    "CFI",
+    "TLI"
+  ),
+  Valeur = c(
+    round(
+      res_ml$STATISTIC,
+      2
+    ),
+    res_ml$dof,
+    if (
+      res_ml$PVAL < .001
+    ) {
+      "< .001"
+    } else {
+      round(
+        res_ml$PVAL,
+        3
+      )
+    },
+    round(
+      rmsea_ml[1],
+      3
+    ),
+    round(
+      res_ml$CFI,
+      3
+    ),
+    round(
+      res_ml$TLI,
+      3
+    )
+  ),
+  check.names = FALSE
+) |>
+  afe_kable(
+  )
+```
+
+Ces indices ne doivent pas être lus comme une série de feux verts et rouges. Le RMSEA, le CFI, le TLI et le test du $\chi^2$ décrivent différents aspects de l'ajustement et doivent être interprétés conjointement avec les loadings, les communalités, les résidus et la cohérence substantielle de la solution.
+
+::: {.callout-important}
+## Les indices d'ajustement présentés dans AnafacExp sont disponibles avec ML
+
+Dans **AnafacExp**, le sous-onglet **📐 Indices d'ajustement** de **🔬 Analyse** (@fig-app-indices-ajustement) apparaît lorsque la méthode d'extraction **Maximum Likelihood (`ml`)** est sélectionnée.
+
+C'est donc normal de ne pas retrouver RMSEA, CFI, TLI et le test du $\chi^2$ dans cette partie de l'application lorsqu'une autre méthode d'extraction est utilisée. Leur absence n'indique pas une erreur : ces indices sont liés ici à l'estimation ML.
+:::
+
+![Indices d'ajustement (χ², RMSEA, CFI, TLI) affichés dans AnafacExp lorsque Maximum Likelihood est sélectionné.](images/fig5_2.png){#fig-app-indices-ajustement}
+
+## L'hypothèse de normalité et ML
+
+L'interprétation inférentielle de ML repose notamment sur une hypothèse de normalité multivariée. Lorsque cette hypothèse est raisonnablement satisfaite, ML possède des avantages importants : estimation probabiliste, test du $\chi^2$ et indices d'ajustement.
+
+Lorsque les distributions sont fortement éloignées de la normalité, ces résultats doivent être interprétés avec davantage de prudence. Ce point est particulièrement pertinent avec certains questionnaires dont les réponses sont très asymétriques ou concentrées dans quelques catégories.
+
+Cela ne signifie pas qu'une simple inspection d'une variable non normale interdit automatiquement ML. La question porte sur la structure multivariée des données et sur l'usage que l'on souhaite faire des résultats. Comme ailleurs dans l'AFE, il faut éviter de transformer une hypothèse méthodologique en règle mécanique.
+
+## ULS — moindres carrés non pondérés
+
+La méthode **ULS** (*Unweighted Least Squares*) recherche une solution qui réduit les écarts entre les corrélations observées et celles reproduites, sans leur attribuer des poids différents.
+
+Une représentation simplifiée de son critère est :
+
+$$
+F_{\text{ULS}}
+=
+\frac{1}{2}
+\operatorname{tr}
+\left[
+\left(
+\mathbf{R}
+-
+\hat{\mathbf{R}}
+\right)^2
+\right].
+$$
+
+L'idée essentielle n'est pas la formule elle-même : ULS cherche à rendre globalement petits les résidus entre la matrice observée et la matrice reproduite. Il ne repose pas sur la même logique de vraisemblance que ML et constitue une autre manière d'estimer les facteurs communs.
+
+```{r}
+#| label: tbl-fa-uls
+#| tbl-cap: "Solution à cinq facteurs obtenue par ULS — BFI"
+#| echo: false
+
+res_uls <- psych::fa(
+  bfi_items,
+  nfactors = 5,
+  fm = "uls",
+  rotate = "none",
+  missing = TRUE
+)
+
+data.frame(
+  Méthode = "ULS",
+  `Communalité moyenne` = round(
+    mean(
+      res_uls$communality
+    ),
+    3
+  ),
+  `RMS des résidus` = round(
+    res_uls$rms,
+    4
+  ),
+  check.names = FALSE
+) |>
+  afe_kable(
+  )
+```
+
+Dans AnafacExp, ULS peut donc être utilisé comme une autre estimation de la même structure factorielle. Comparer sa solution à celle de PAF ou de ML permet de déterminer si les principaux regroupements de variables dépendent fortement de la méthode choisie.
+
+## WLS — moindres carrés pondérés
+
+La méthode **WLS** (*Weighted Least Squares*) repose également sur les écarts entre les relations observées et reproduites, mais elle introduit une pondération. Toutes les différences n'interviennent donc pas avec exactement la même importance dans le critère d'estimation.
+
+Dans AnafacExp, WLS est proposé comme méthode d'extraction supplémentaire. Son intérêt pédagogique est notamment de montrer qu'il existe plusieurs manières d'accorder plus ou moins d'importance aux écarts de reproduction de la matrice.
+
+Il faut cependant distinguer la méthode `wls` offerte ici des procédures spécialisées pour variables ordinales disponibles dans certains autres logiciels. Le simple choix de **WLS** dans AnafacExp ne transforme pas automatiquement la matrice analysée en matrice de corrélations polychorique et ne doit donc pas être interprété comme une solution universelle à la nature ordinale des items.
+
+## Comparer les méthodes sur les mêmes données
+
+Lorsque plusieurs méthodes sont appliquées au même jeu de données avec le même nombre de facteurs et la même rotation, il devient possible d'examiner si les conclusions principales sont robustes au choix de la méthode d'extraction.
+
+```{r}
+#| label: tbl-comparaison-methodes
+#| echo: false
+#| tbl-cap: "Comparaison de trois méthodes d'extraction — BFI, cinq facteurs sans rotation"
+
+methodes <- list(
+  PA = psych::fa(
+    bfi_items,
+    5,
+    fm = "pa",
+    rotate = "none",
+    missing = TRUE
+  ),
+  ML = psych::fa(
+    bfi_items,
+    5,
+    fm = "ml",
+    rotate = "none",
+    missing = TRUE
+  ),
+  ULS = psych::fa(
+    bfi_items,
+    5,
+    fm = "uls",
+    rotate = "none",
+    missing = TRUE
+  )
+)
+
+data.frame(
+  Méthode = c(
+    "Principal Axis",
+    "Maximum Likelihood",
+    "ULS"
+  ),
+  `Variance représentée (%)` = sapply(
+    methodes,
+    function(r) {
+      round(
+        sum(
+          r$Vaccounted[2, ]
+        ) * 100,
+        1
+      )
+    }
+  ),
+  `Communalité moyenne` = sapply(
+    methodes,
+    function(r) {
+      round(
+        mean(
+          r$communality
+        ),
+        3
+      )
+    }
+  ),
+  `RMS des résidus` = sapply(
+    methodes,
+    function(r) {
+      round(
+        r$rms,
+        4
+      )
+    }
+  ),
+  check.names = FALSE
+) |>
+  afe_kable()
+```
+
+Les valeurs ne seront pas nécessairement identiques, car les méthodes n'optimisent pas exactement le même critère. Ce qui importe surtout est de déterminer si ces différences modifient substantiellement la structure que l'on interpréterait.
+
+Si les mêmes ensembles de variables sont associés aux mêmes facteurs avec des loadings d'amplitude comparable, la conclusion générale est relativement robuste au choix de la méthode. Si la structure change beaucoup, cette sensibilité constitue au contraire une information importante sur l'incertitude de la solution.
+
+## Comparer les loadings
+
+La comparaison devient particulièrement concrète lorsqu'on place côte à côte les loadings obtenus avec différentes méthodes.
+
+```{r}
+#| label: fig-loadings-compare
+#| echo: false
+#| fig-cap: "Comparaison des loadings du premier facteur obtenus avec Principal Axis, ML et ULS — BFI."
+#| fig-height: 7
+
+df_comp <- data.frame(
+  Item = vars,
+  `Principal Axis` = as.vector(
+    methodes$PA$loadings[, 1]
+  ),
+  ML = as.vector(
+    methodes$ML$loadings[, 1]
+  ),
+  ULS = as.vector(
+    methodes$ULS$loadings[, 1]
+  ),
+  check.names = FALSE
+)
+
+df_long <- tidyr::pivot_longer(
+  df_comp,
+  -Item,
+  names_to = "Méthode",
+  values_to = "Loading"
+)
+
+df_long$Item <- factor(
+  df_long$Item,
+  levels = rev(
+    vars
+  )
+)
+
+ggplot(
+  df_long,
+  aes(
+    x = Loading,
+    y = Item,
+    shape = Méthode
+  )
+) +
+  geom_point(
+    size = 3.2,
+    position = position_dodge(
+      0.5
+    )
+  ) +
+  geom_vline(
+    xintercept = 0,
+    linetype = "dashed",
+    color = col_gris
+  ) +
+  labs(
+    title = "Effet de la méthode d'extraction sur les loadings",
+    subtitle = "Premier facteur de la solution à cinq facteurs",
+    x = "Loading",
+    y = NULL
+  ) +
+  theme_afe(
+    base_size = 15
+  ) +
+  theme(
+    axis.text.y = element_text(
+      size = 12
+    ),
+    legend.text = element_text(
+      size = 12
+    )
+  )
+```
+
+Avec un jeu de données relativement bien structuré, les différentes méthodes peuvent donner des résultats très voisins. Ce graphique illustre alors un principe important : une méthode d'extraction n'est pas choisie pour « fabriquer » une structure souhaitée, mais pour estimer le même modèle commun selon un critère approprié aux données et aux objectifs de l'analyse.
+
+## Quand les méthodes peuvent-elles diverger davantage ?
+
+Les différences entre méthodes deviennent généralement plus importantes lorsque l'information disponible est moins nette. Un petit échantillon, des communalités faibles, une structure comportant de nombreuses associations avec plusieurs facteurs ou des distributions difficiles peuvent rendre l'estimation plus sensible au critère choisi.
+
+Cette sensibilité ne signifie pas nécessairement qu'une méthode est « bonne » et l'autre « mauvaise ». Elle indique plutôt que la structure est moins solidement déterminée par les données. Dans une telle situation, comparer les solutions est pédagogiquement plus utile que de rechercher immédiatement une méthode qui fournirait le résultat le plus agréable.
+
+::: {.callout-tip}
+## Comment choisir dans AnafacExp ?
+
+Pour une exploration générale, **Principal Axis** constitue un choix naturel à examiner. Si vous souhaitez disposer des indices d'ajustement présentés dans AnafacExp et que les conditions de ML sont raisonnablement compatibles avec vos données, **Maximum Likelihood** apporte des informations supplémentaires.
+
+**ULS** et **WLS** permettent d'examiner la sensibilité de la solution à d'autres critères d'estimation. Lorsque plusieurs méthodes conduisent à une structure substantiellement semblable, cette convergence augmente la confiance dans les grandes lignes de l'interprétation.
+
+Le choix ne doit toutefois jamais être fait uniquement parce qu'une méthode produit les meilleurs nombres dans un tableau.
+:::
+
+## Extraction et rotation sont deux décisions différentes
+
+Il est important de ne pas confondre **extraction** et **rotation**. L'extraction détermine comment la solution factorielle est estimée; la rotation cherche ensuite à rendre cette solution plus facile à interpréter.
+
+Dans AnafacExp, ces deux choix apparaissent donc séparément dans le sidebar de **Analyse**. Après avoir choisi le nombre de facteurs et la méthode d'extraction, l'étudiant choisit une rotation parmi les méthodes proposées. Cette seconde décision fera l'objet du prochain chapitre.
+
+Une même méthode d'extraction peut être associée à différentes rotations. Par exemple, une solution obtenue par Principal Axis peut ensuite être orientée avec `oblimin`, `promax` ou `varimax`. Il faut donc éviter d'attribuer à la méthode d'extraction des différences qui proviennent en réalité de la rotation.
+
+::: {.callout-note icon=false}
+## 🖥️ Parcours dans AnafacExp
+
+Après avoir examiné **Examens préliminaires → Nombre de facteurs**, passez à **Analyse**.
+
+Dans le sidebar :
+
+1. choisissez le **nombre de facteurs** à examiner;
+2. choisissez la **méthode d'extraction**;
+3. choisissez ensuite la **rotation**;
+4. examinez **Loadings et communalités**;
+5. comparez au besoin les résultats avec une autre méthode d'extraction.
+
+Si vous sélectionnez **Maximum Likelihood**, examinez également **Indices d'ajustement**. Ces indices sont spécifiques à cette méthode dans AnafacExp et ne doivent pas être recherchés lorsqu'une autre extraction est active.
+
+Le but de cet aller-retour entre le manuel et l'application est de voir concrètement ce qui change — et ce qui ne change pas — lorsque la méthode d'extraction est modifiée.
+:::
+
+## Ce qu'il faut retenir
+
+L'extraction consiste à estimer les facteurs communs, leurs loadings et les communalités à partir de la structure des relations entre les variables. Plusieurs méthodes peuvent être utilisées parce qu'il existe plusieurs critères possibles pour réaliser cette estimation.
+
+Principal Axis estime directement une structure fondée sur la variance commune et constitue une méthode exploratoire importante. Maximum Likelihood ajoute une base probabiliste qui permet notamment d'obtenir les indices d'ajustement présentés dans AnafacExp. ULS et WLS reposent sur des critères de moindres carrés et offrent d'autres façons d'estimer la même structure.
+
+Avec des données bien structurées, les méthodes peuvent conduire à des conclusions très semblables. Lorsqu'elles divergent fortement, cette divergence doit être interprétée comme une information sur la sensibilité de la solution et mérite d'être examinée.
+
+Enfin, le choix d'une méthode d'extraction ne détermine pas encore l'interprétation finale. Une fois la solution extraite, il reste à choisir son orientation. C'est le rôle de la **rotation**, que nous abordons au chapitre suivant.
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est problématique | Ce qu'il faut faire à la place |
+|---|---|---|
+| Choisir la méthode qui donne les indices les plus flatteurs | Le choix doit reposer sur les caractéristiques des données et l'objectif, pas sur l'esthétique des résultats | Justifier le choix a priori, puis comparer pour vérifier la robustesse |
+| S'inquiéter de l'absence de RMSEA/CFI/TLI avec PA, ULS ou WLS | Ces indices sont propres à l'estimation ML dans AnafacExp ; leur absence ne signale pas un problème | Utiliser les diagnostics disponibles pour la méthode choisie (loadings, communalités, résidus) |
+| Attribuer à la méthode d'extraction un changement qui vient de la rotation | Extraction et rotation sont deux décisions indépendantes | Garder la rotation constante lors de la comparaison des méthodes d'extraction |
+| Sélectionner « composantes principales » en croyant faire une AFE | C'est une ACP, pas une extraction factorielle | Vérifier l'option sélectionnée dans le menu Méthode d'extraction |
+| Appliquer ML sans vérifier la plausibilité de la normalité multivariée | L'interprétation inférentielle de ML repose sur cette hypothèse | Examiner les distributions et interpréter les indices avec prudence si elles s'en éloignent fortement |
+
+## Quiz
+
+::: {.callout-note}
+## Question 1 (numérique)
+
+Dans AnafacExp, combien d'indices d'ajustement (χ², RMSEA, CFI, TLI) sont affichés dans le sous-onglet correspondant lorsque la méthode ULS est sélectionnée ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**0.** Ce sous-onglet n'apparaît que lorsque **Maximum Likelihood** est sélectionné ; ces indices sont propres à cette méthode d'estimation et ne s'affichent pas pour PA, ULS ou WLS.
+:::
+
+::: {.callout-note}
+## Question 2 (vrai ou faux)
+
+Vrai ou faux : Principal Axis Factoring et le maximum de vraisemblance optimisent exactement le même critère mathématique.
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**Faux.** PAF cherche itérativement à représenter la variance commune à partir des corrélations, tandis que ML maximise la vraisemblance des données sous les hypothèses du modèle factoriel. Ce sont deux critères d'estimation distincts, ce qui explique pourquoi seul ML fournit des indices d'ajustement de type SEM.
+:::
+
+::: {.callout-note}
+## Question 3 (diagnostic de scénario)
+
+Un étudiant change la méthode d'extraction de Principal Axis à Maximum Likelihood, sans modifier le nombre de facteurs ni la rotation. Les valeurs des loadings changent légèrement, mais les mêmes variables demeurent associées aux mêmes facteurs. Comment interpréter cette observation ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+C'est un signe favorable de robustesse. Les deux méthodes optimisent des critères différents, donc de petites différences numériques sont normales. Le fait que la structure générale — quelles variables définissent quels facteurs — demeure stable indique que cette conclusion ne dépend pas fortement du choix de la méthode d'extraction, ce qui renforce la confiance dans l'interprétation.
+:::
+
+## Exercices
+
+**Exercice 5.1.** Dans AnafacExp, chargez les données **Holzinger & Swineford (1939)**. Conservez le même nombre de facteurs et la même rotation, puis estimez successivement la solution avec **Principal Axis** et **Maximum Likelihood**.
+
+Comparez les deux solutions en examinant les loadings et les communalités. Les grandes lignes de la structure changent-elles ? Certaines variables sont-elles plus sensibles que d'autres au choix de la méthode ?
+
+Avec ML, examinez ensuite le sous-onglet **Indices d'ajustement**. Pourquoi ces informations n'apparaissent-elles pas lorsque Principal Axis est sélectionné ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 5.1
+
+L'objectif de l'exercice n'est pas d'obtenir deux tableaux exactement identiques. PAF et ML utilisent des critères d'estimation différents, de sorte que de petites différences dans les loadings et les communalités sont normales.
+
+La comparaison doit surtout porter sur la **structure** : les mêmes variables définissent-elles globalement les mêmes facteurs ? Leur ordre d'importance est-il semblable ? Une conclusion substantielle différente serait-elle tirée selon la méthode utilisée ?
+
+Les indices d'ajustement supplémentaires apparaissent avec ML parce qu'ils reposent sur la formulation probabiliste associée à cette méthode d'estimation dans AnafacExp. Leur absence avec Principal Axis ne signifie donc pas que l'analyse est incomplète.
+:::
+
+**Exercice 5.2.** Toujours dans AnafacExp, choisissez un jeu de données et estimez successivement la même solution avec **Principal Axis**, **ML** et **ULS**. Ne modifiez ni le nombre de facteurs ni la rotation.
+
+Repérez d'abord les éléments qui restent pratiquement invariants entre les trois solutions. Cherchez ensuite les variables dont les loadings ou les communalités changent davantage. Que vous apprend cette comparaison sur la robustesse de votre interprétation ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 5.2
+
+Si les trois méthodes conduisent à des regroupements de variables très semblables, la structure générale apparaît peu dépendante du critère d'extraction. Les petites différences numériques deviennent alors moins importantes que la stabilité de l'interprétation générale.
+
+Si certaines variables changent fortement de loading, deviennent associées à une autre dimension ou présentent des communalités très différentes, la solution est plus sensible à la méthode d'estimation. Cette sensibilité constitue une raison d'examiner ces variables et la structure avec davantage de prudence, plutôt qu'une invitation à choisir simplement la méthode qui produit le résultat préféré.
+:::
+
+**Exercice 5.3.** Un étudiant obtient un RMSEA et un CFI avec ML, puis passe à Principal Axis et s'inquiète parce que ces indices disparaissent de l'interface. Comment lui expliqueriez-vous ce changement ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 5.3
+
+Les indices n'ont pas disparu parce que l'analyse a échoué. Ils sont associés, dans AnafacExp, à l'estimation par maximum de vraisemblance.
+
+En passant à Principal Axis, l'étudiant change de méthode d'extraction et ne dispose donc plus des mêmes outils d'évaluation. Il doit alors examiner la solution à l'aide des informations pertinentes qui demeurent disponibles, notamment les loadings, les communalités, les corrélations entre facteurs et les résidus.
+
+Cet exemple montre pourquoi les diagnostics doivent toujours être interprétés en fonction de la méthode qui les produit.
+:::

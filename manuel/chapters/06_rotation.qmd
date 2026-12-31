@@ -1,0 +1,691 @@
+# Rotation des facteurs {#sec-rotation}
+
+```{r}
+#| label: setup
+#| include: false
+
+source("_setup.R")
+
+data(
+  bfi,
+  package = "psych"
+)
+
+vars <- c(
+  paste0("N", 1:5),
+  paste0("E", 1:5),
+  paste0("O", 1:5),
+  paste0("A", 1:5),
+  paste0("C", 1:5)
+)
+
+bfi_items <- bfi[, vars]
+
+bfi_items <- bfi_items[
+  complete.cases(bfi_items),
+]
+```
+
+::: {.callout-tip}
+## Objectifs d'apprentissage
+
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- Expliquer pourquoi la rotation ne change pas l'ajustement global d'une solution factorielle
+- Distinguer une rotation orthogonale ($\boldsymbol{\Phi}=\mathbf{I}$) d'une rotation oblique ($\boldsymbol{\Phi}\neq\mathbf{I}$)
+- Reconnaître les principales rotations proposées dans AnafacExp et leur famille (orthogonale ou oblique)
+- Comparer plusieurs rotations sur les mêmes données pour évaluer la robustesse d'une interprétation
+- Justifier un choix entre rotation orthogonale et oblique à partir de la plausibilité substantielle des relations entre facteurs
+:::
+
+::: {.callout-important}
+## Idée centrale
+
+La rotation ne découvre pas de nouvelles données et ne modifie pas la capacité globale du modèle à reproduire les corrélations observées — elle réoriente une solution mathématiquement équivalente afin de la rendre plus interprétable. Le vrai choix est entre imposer l'indépendance des facteurs (rotation orthogonale) ou permettre qu'ils soient corrélés (rotation oblique), et ce choix doit être guidé par la plausibilité substantielle des relations entre les dimensions étudiées, pas par la rotation qui produit les loadings les plus flatteurs.
+:::
+
+::: {.callout-warning}
+## Pièges classiques
+
+- Croire qu'une rotation peut améliorer l'ajustement global du modèle — elle ne fait que le réorienter
+- Choisir une rotation orthogonale par habitude, sans se demander si l'indépendance des facteurs est substantiellement plausible
+- Comparer les valeurs de loadings entre rotations comme s'il s'agissait d'un critère de qualité
+- Traiter « Aucune rotation » comme une solution finale à interpréter plutôt que comme un point de comparaison pédagogique
+- Oublier d'examiner la matrice $\boldsymbol{\Phi}$ après une rotation oblique
+:::
+
+## Pourquoi effectuer une rotation ?
+
+Après l'extraction, la solution factorielle obtenue est mathématiquement valide, mais elle n'est pas nécessairement facile à interpréter. Une même variable peut présenter des associations appréciables avec plusieurs facteurs, tandis que certains facteurs peuvent sembler difficiles à distinguer les uns des autres.
+
+La rotation cherche à réorienter les axes factoriels afin d'obtenir une structure plus simple. L'objectif n'est pas de créer de nouveaux facteurs ni d'améliorer artificiellement l'ajustement, mais de rendre la configuration des loadings plus lisible et plus substantiellement interprétable.
+
+Une solution claire tend à présenter des variables fortement associées à un nombre limité de facteurs et faiblement associées aux autres. Cette idée correspond au principe de **structure simple**.
+
+::: {.callout-note icon=false}
+## 📘 Structure simple
+
+Une structure factorielle est plus facile à interpréter lorsque chaque variable présente une association forte avec un nombre restreint de facteurs et lorsque chaque facteur est défini par un ensemble relativement distinct de variables.
+
+La structure simple constitue un idéal d'interprétation, non une condition qui doit être parfaitement satisfaite. Dans les données réelles, certaines variables peuvent naturellement être liées à plusieurs dimensions.
+:::
+
+## Ce que la rotation change — et ce qu'elle ne change pas
+
+La rotation modifie la répartition des loadings entre les facteurs, mais elle ne change pas la structure globale que le modèle cherche à reproduire. Deux rotations appliquées à la même solution factorielle représentent donc la même information générale sous des orientations différentes.
+
+Dans une rotation orthogonale, cette invariance peut s'écrire :
+
+$$
+\left(
+\boldsymbol{\Lambda}\mathbf{T}
+\right)
+\left(
+\boldsymbol{\Lambda}\mathbf{T}
+\right)^\top
+=
+\boldsymbol{\Lambda}
+\boldsymbol{\Lambda}^\top
+$$
+
+lorsque la matrice de rotation $\mathbf{T}$ satisfait :
+
+$$
+\mathbf{T}\mathbf{T}^\top
+=
+\mathbf{I}.
+$$
+
+La rotation agit donc surtout sur **l'interprétation**. Une orientation peut faire ressortir une structure très claire alors qu'une autre répartit les associations de manière moins lisible.
+
+## Deux grandes familles de rotations
+
+Le choix principal oppose les rotations **orthogonales** aux rotations **obliques**.
+
+Avec une rotation orthogonale, les facteurs sont contraints à demeurer non corrélés :
+
+$$
+\boldsymbol{\Phi}
+=
+\mathbf{I}.
+$$
+
+Avec une rotation oblique, les facteurs peuvent être corrélés :
+
+$$
+\boldsymbol{\Phi}
+\neq
+\mathbf{I}.
+$$
+
+Cette distinction n'est pas simplement technique. Elle correspond à une hypothèse substantielle sur les dimensions étudiées. Si les construits peuvent raisonnablement être liés entre eux, une rotation oblique permet au modèle de représenter cette réalité. Si l'on impose une rotation orthogonale, on force plutôt les facteurs à être indépendants dans la solution.
+
+::: {.callout-note icon=false}
+## 🖥️ Dans AnafacExp
+
+Dans le sidebar de **Analyse**, le menu **Rotation** est organisé en trois groupes :
+
+**Obliques — facteurs corrélés**
+- `oblimin`
+- `promax`
+- `quartimin`
+- `geominQ`
+
+**Orthogonales — facteurs non corrélés**
+- `varimax`
+- `quartimax`
+- `equamax`
+- `geominT`
+
+**Aucune**
+- `none`
+
+Le menu n'apparaît pas lorsque l'ACP est sélectionnée, puisque le parcours d'analyse n'est alors plus celui d'une AFE avec rotation factorielle.
+:::
+
+## Voir l'effet d'une rotation
+
+L'exemple suivant compare une rotation orthogonale varimax et une rotation oblique oblimin sur deux groupes d'items du BFI.
+
+```{r}
+#| label: fig-ortho-vs-oblique
+#| echo: false
+#| fig-cap: "Comparaison de deux rotations sur une solution à deux facteurs : varimax maintient les axes orthogonaux, alors qu'oblimin permet aux facteurs d'être corrélés."
+#| fig-height: 6
+
+res_vmax <- psych::fa(
+  bfi_items[, 1:10],
+  nfactors = 2,
+  fm = "pa",
+  rotate = "varimax"
+)
+
+res_obli <- psych::fa(
+  bfi_items[, 1:10],
+  nfactors = 2,
+  fm = "pa",
+  rotate = "oblimin"
+)
+
+mk_df <- function(
+  res,
+  methode
+) {
+
+  lam <- as.data.frame(
+    unclass(
+      res$loadings
+    )
+  )
+
+  data.frame(
+    Variable = rownames(lam),
+    F1 = lam[, 1],
+    F2 = lam[, 2],
+    Méthode = methode
+  )
+}
+
+df_all <- rbind(
+  mk_df(
+    res_vmax,
+    "Varimax — orthogonale"
+  ),
+  mk_df(
+    res_obli,
+    "Oblimin — oblique"
+  )
+)
+
+df_all$Groupe <- ifelse(
+  substr(
+    df_all$Variable,
+    1,
+    1
+  ) == "N",
+  "Névrosisme",
+  "Extraversion"
+)
+
+ggplot(
+  df_all,
+  aes(
+    x = F1,
+    y = F2,
+    label = Variable,
+    shape = Groupe
+  )
+) +
+  geom_hline(
+    yintercept = 0,
+    linetype = "dashed",
+    color = col_gris
+  ) +
+  geom_vline(
+    xintercept = 0,
+    linetype = "dashed",
+    color = col_gris
+  ) +
+  geom_point(
+    size = 3.5
+  ) +
+  ggrepel::geom_text_repel(
+    size = 4.2,
+    max.overlaps = 20
+  ) +
+  facet_wrap(
+    ~ Méthode
+  ) +
+  xlim(
+    -1,
+    1
+  ) +
+  ylim(
+    -1,
+    1
+  ) +
+  labs(
+    title = "Effet de la rotation sur les loadings",
+    x = "Facteur 1",
+    y = "Facteur 2",
+    shape = NULL
+  ) +
+  theme_afe(
+    base_size = 15
+  ) +
+  theme(
+    strip.text = element_text(
+      size = 13,
+      face = "bold"
+    ),
+    legend.text = element_text(
+      size = 12
+    )
+  )
+```
+
+La différence importante n'est pas de savoir quelle rotation produit « les meilleurs nombres ». Il faut plutôt examiner laquelle permet de représenter les regroupements de variables d'une manière cohérente avec les relations observées et avec la nature des construits étudiés.
+
+## Les rotations orthogonales
+
+Les rotations orthogonales imposent des facteurs non corrélés. Cette contrainte peut être utile lorsqu'une indépendance entre dimensions est substantiellement plausible ou lorsqu'on souhaite obtenir des axes indépendants pour une utilisation particulière.
+
+Elle constitue néanmoins une hypothèse forte. Dans plusieurs domaines des sciences humaines et sociales, les dimensions psychologiques, sociales ou cognitives entretiennent naturellement des relations entre elles.
+
+### Varimax
+
+**Varimax** est la rotation orthogonale la plus connue. Elle cherche à rendre les loadings d'un facteur aussi contrastés que possible : certaines variables obtiennent des loadings élevés, tandis que les autres tendent vers des valeurs plus faibles.
+
+Son objectif peut être représenté par :
+
+$$
+V
+=
+\frac{1}{p}
+\sum_{j=1}^{m}
+\left[
+\sum_{i=1}^{p}
+\lambda_{ij}^4
+-
+\frac{1}{p}
+\left(
+\sum_{i=1}^{p}
+\lambda_{ij}^2
+\right)^2
+\right].
+$$
+
+Cette formulation est moins importante que son effet pratique : varimax cherche à produire des **facteurs faciles à distinguer**, tout en maintenant leur corrélation à zéro.
+
+```{r}
+#| label: tbl-fa-varimax
+#| tbl-cap: "Loadings avec rotation varimax — BFI"
+#| echo: false
+
+res_vx <- psych::fa(
+  bfi_items,
+  nfactors = 5,
+  fm = "pa",
+  rotate = "varimax",
+  missing = TRUE
+)
+
+lam_vx <- as.data.frame(
+  unclass(
+    res_vx$loadings
+  )
+)
+
+lam_vx_disp <- round(
+  lam_vx,
+  3
+)
+
+lam_vx_disp[
+  abs(
+    lam_vx_disp
+  ) < 0.35
+] <- NA
+
+afe_kable(
+  lam_vx_disp,
+  na.string = "·"
+)
+```
+
+La contrainte d'orthogonalité signifie que les facteurs sont construits comme indépendants dans cette solution. Cela ne démontre pas que les construits étudiés sont réellement indépendants dans la population; cette indépendance résulte du choix de rotation.
+
+### Quartimax
+
+**Quartimax** cherche davantage à simplifier le profil de chaque variable. Il tend à faire en sorte qu'une variable soit fortement associée à un nombre réduit de facteurs.
+
+Cette propriété peut parfois favoriser l'apparition d'un facteur général sur lequel de nombreuses variables présentent des associations importantes. Selon le contexte, cette structure peut être utile ou au contraire masquer des dimensions plus spécifiques.
+
+### Equamax
+
+**Equamax** constitue un compromis entre les objectifs de varimax et de quartimax. Il cherche à simplifier à la fois l'organisation des variables et celle des facteurs.
+
+Il est moins fréquemment utilisé que varimax, mais AnafacExp le conserve afin de permettre d'observer comment un critère de rotation différent peut modifier la présentation de la même structure.
+
+### GeominT
+
+**GeominT** est une version orthogonale d'une famille de rotations géométriques. Elle cherche une structure où les produits de petits loadings demeurent faibles, ce qui favorise une configuration simple.
+
+Dans AnafacExp, elle constitue surtout une option supplémentaire permettant de comparer une solution géométrique orthogonale aux rotations plus classiques comme varimax.
+
+## Les rotations obliques
+
+Les rotations obliques permettent aux facteurs d'être corrélés. Cette possibilité est souvent importante lorsqu'on étudie des construits qui ne sont pas conceptuellement indépendants.
+
+Avec une solution oblique, deux matrices doivent être distinguées : la **matrice de pattern** et la **matrice de structure**.
+
+La matrice de pattern contient les coefficients qui décrivent l'association propre de chaque facteur avec les variables lorsque les relations entre facteurs sont prises en compte. La matrice de structure contient plutôt les corrélations simples entre variables et facteurs.
+
+Elles sont liées par :
+
+$$
+\mathbf{S}
+=
+\mathbf{P}
+\boldsymbol{\Phi}.
+$$
+
+::: {.callout-important}
+## Pattern et structure ne sont pas la même chose
+
+Lorsque les facteurs sont corrélés, un loading de la matrice de pattern ne doit pas être interprété comme une simple corrélation variable-facteur.
+
+Dans AnafacExp, les loadings utilisés pour interpréter la solution factorielle correspondent à la structure principale fournie par l'estimation. La matrice $\boldsymbol{\Phi}$ permet ensuite d'examiner directement les corrélations entre facteurs.
+
+Il faut donc lire conjointement **les loadings** et **les corrélations entre facteurs**.
+:::
+
+## Oblimin
+
+**Oblimin** est une rotation oblique très utilisée. Elle cherche à obtenir une structure simple tout en laissant les facteurs se corréler lorsque les données le suggèrent.
+
+Dans AnafacExp, `oblimin` est la rotation sélectionnée par défaut. Ce choix ne signifie pas que l'oblimin serait toujours la meilleure rotation possible; il traduit plutôt le fait qu'une structure corrélée constitue souvent un point de départ raisonnable dans les domaines où les construits peuvent être liés.
+
+```{r}
+#| label: fa-oblimin
+#| echo: false
+
+res_ob <- psych::fa(
+  bfi_items,
+  nfactors = 5,
+  fm = "pa",
+  rotate = "oblimin",
+  missing = TRUE
+)
+
+round(
+  res_ob$Phi,
+  2
+)
+```
+
+La matrice $\boldsymbol{\Phi}$ montre dans quelle mesure les facteurs sont liés entre eux. Ces corrélations deviennent une information substantielle de la solution plutôt qu'un simple détail technique.
+
+::: {.callout-note icon=false}
+## 🖥️ Dans AnafacExp
+
+Avec une rotation oblique, examinez le sous-onglet **Variance & Corrélations** de **Analyse**. AnafacExp y présente la matrice des corrélations entre facteurs lorsque cette information est disponible.
+
+Ne vous contentez donc pas de regarder les loadings. Demandez-vous également si les facteurs sont pratiquement indépendants ou s'ils présentent des relations suffisamment importantes pour influencer leur interprétation.
+:::
+
+## Promax
+
+**Promax** commence par une solution orthogonale, généralement proche de varimax, puis transforme cette solution afin de permettre aux facteurs de devenir corrélés.
+
+Elle vise, comme oblimin, une structure simple, mais utilise une procédure différente. Dans plusieurs jeux de données, promax et oblimin conduisent à des conclusions très semblables.
+
+Cette similarité peut être informative : si deux rotations obliques différentes produisent les mêmes regroupements substantiels, la structure interprétée paraît moins dépendante du critère précis de rotation.
+
+## Quartimin
+
+**Quartimin** appartient également à la famille des rotations obliques. Elle favorise une structure où une variable présente peu d'associations importantes avec plusieurs facteurs simultanément.
+
+Son intérêt dans AnafacExp est notamment de permettre de comparer différentes variantes d'une logique de structure simple sans imposer l'indépendance des facteurs.
+
+## GeominQ
+
+**GeominQ** est une rotation oblique fondée sur un critère géométrique. Elle favorise des profils où les loadings secondaires sont globalement faibles, tout en permettant aux facteurs de corréler.
+
+Elle peut être intéressante lorsque la structure n'est pas parfaitement simple et que plusieurs variables présentent de petites associations secondaires. Comme les autres rotations, elle doit être évaluée à partir de la clarté et de la cohérence de la solution qu'elle produit.
+
+## Comparer plusieurs rotations
+
+Une manière utile d'apprendre le rôle de la rotation consiste à appliquer plusieurs méthodes à la même extraction, sans changer le nombre de facteurs ni les données.
+
+```{r}
+#| label: tbl-rotations
+#| echo: false
+#| tbl-cap: "Comparaison de plusieurs rotations sur le BFI — cinq facteurs, Principal Axis"
+
+rotations <- c(
+  "varimax",
+  "quartimax",
+  "oblimin",
+  "promax"
+)
+
+res_list <- lapply(
+  rotations,
+  function(r) {
+    psych::fa(
+      bfi_items,
+      nfactors = 5,
+      fm = "pa",
+      rotate = r,
+      missing = TRUE
+    )
+  }
+)
+
+names(
+  res_list
+) <- rotations
+
+corr_phi <- function(res) {
+
+  if (
+    is.null(
+      res$Phi
+    )
+  ) {
+    return(
+      NA_real_
+    )
+  }
+
+  phi <- res$Phi
+
+  diag(
+    phi
+  ) <- NA
+
+  max(
+    abs(
+      phi
+    ),
+    na.rm = TRUE
+  )
+}
+
+data.frame(
+  Rotation = c(
+    "Varimax",
+    "Quartimax",
+    "Oblimin",
+    "Promax"
+  ),
+  Type = c(
+    "Orthogonale",
+    "Orthogonale",
+    "Oblique",
+    "Oblique"
+  ),
+  `Corrélation maximale entre facteurs` = c(
+    NA,
+    NA,
+    round(
+      corr_phi(
+        res_list$oblimin
+      ),
+      2
+    ),
+    round(
+      corr_phi(
+        res_list$promax
+      ),
+      2
+    )
+  ),
+  `RMS des résidus` = sapply(
+    res_list,
+    function(r) {
+      round(
+        r$rms,
+        4
+      )
+    }
+  ),
+  check.names = FALSE
+) |>
+  afe_kable()
+```
+
+Les petites différences numériques entre rotations sont moins importantes que la structure obtenue. Il faut examiner si les mêmes variables définissent les mêmes facteurs, si certaines associations secondaires disparaissent ou apparaissent et si la signification substantielle des dimensions devient plus ou moins claire.
+
+## Comment choisir entre orthogonale et oblique ?
+
+La première question n'est pas « quelle rotation donne les loadings les plus élevés ? », mais plutôt : **est-il plausible que les facteurs soient corrélés ?**
+
+Dans de nombreux domaines, la réponse est oui. Des dimensions psychologiques, sociales ou cognitives peuvent partager une partie de leur variance tout en demeurant conceptuellement distinctes. Dans ce contexte, une rotation oblique permet de représenter cette relation plutôt que de la forcer à zéro.
+
+Une rotation orthogonale peut néanmoins être appropriée lorsque l'indépendance des dimensions est théoriquement importante ou lorsque l'objectif analytique exige des axes non corrélés. Ce choix doit être justifié par le contexte plutôt que par une préférence automatique pour une méthode particulière.
+
+::: {.callout-tip}
+## Une stratégie raisonnable
+
+Dans une analyse exploratoire, commencer par une rotation oblique permet d'observer librement les corrélations entre facteurs.
+
+Si ces corrélations sont très faibles et que la solution orthogonale produit essentiellement la même interprétation, une rotation orthogonale peut ensuite être envisagée pour des raisons de simplicité.
+
+L'important est de ne pas imposer l'indépendance avant même d'avoir examiné si les données la soutiennent.
+:::
+
+## Et l'absence de rotation ?
+
+AnafacExp permet également de choisir **Aucune rotation**. Cette option est utile pour comprendre la solution immédiatement après l'extraction et pour comparer l'effet produit par une rotation.
+
+Une solution non tournée est toutefois rarement la plus facile à interpréter lorsque plusieurs facteurs sont retenus. Les premiers facteurs tendent souvent à concentrer une grande partie de la variance commune, tandis que les suivants sont plus difficiles à caractériser.
+
+L'absence de rotation constitue donc surtout un **point de comparaison pédagogique**. Elle permet de voir concrètement ce que la rotation apporte à la lisibilité de la structure.
+
+## Parcours dans AnafacExp
+
+Après avoir retenu un nombre plausible de facteurs et choisi une méthode d'extraction, restez dans **Analyse** et modifiez uniquement la rotation.
+
+Commencez par exemple avec `oblimin`, puis comparez la même solution avec `varimax`. Examinez ensuite **Loadings & Communalités**, le **Graphique**, **Variance & Corrélations** et **Interprétation**.
+
+Le but n'est pas de choisir la rotation qui produit le tableau le plus spectaculaire. Cherchez plutôt la solution qui présente des regroupements de variables suffisamment nets, qui respecte des relations plausibles entre les facteurs et qui permet de donner à chaque dimension une interprétation cohérente.
+
+::: {.callout-note icon=false}
+## 🖥️ Expérience suggérée dans AnafacExp
+
+Avec le BFI :
+
+1. choisissez cinq facteurs;
+2. utilisez **Principal Axis**;
+3. sélectionnez d'abord **oblimin**;
+4. examinez les loadings et la matrice $\boldsymbol{\Phi}$;
+5. passez ensuite à **varimax** sans modifier les autres paramètres;
+6. comparez les regroupements de variables;
+7. revenez à **oblimin** et essayez ensuite **promax**.
+
+Si les grandes lignes de la structure demeurent les mêmes, cela indique que l'interprétation principale est relativement robuste au choix précis de rotation.
+:::
+
+## Ce qu'il faut retenir
+
+La rotation ne crée pas une nouvelle structure factorielle; elle réoriente une solution afin de la rendre plus interprétable.
+
+Les rotations orthogonales imposent des facteurs non corrélés. Varimax est la plus connue, tandis que quartimax, equamax et geominT utilisent d'autres critères de simplification.
+
+Les rotations obliques permettent aux facteurs d'être corrélés. AnafacExp propose oblimin, promax, quartimin et geominQ. Lorsque des relations entre construits sont plausibles, ces rotations offrent une représentation plus souple de la structure.
+
+Le choix final ne doit pas reposer sur une règle mécanique. Il faut comparer les solutions et retenir celle qui combine **clarté des loadings, plausibilité des relations entre facteurs et interprétabilité substantielle**.
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est problématique | Ce qu'il faut faire à la place |
+|---|---|---|
+| Croire que la rotation améliore l'ajustement global | Une rotation orthogonale préserve exactement $\boldsymbol{\Lambda}\boldsymbol{\Lambda}^{\top}$ ; elle ne change que l'orientation | Se rappeler que la rotation sert l'interprétation, pas l'ajustement |
+| Choisir varimax par habitude sans envisager une rotation oblique | Force artificiellement l'indépendance des facteurs même si des corrélations sont substantiellement plausibles | Commencer par une rotation oblique et examiner $\boldsymbol{\Phi}$ avant de simplifier |
+| Comparer les valeurs de loadings entre rotations comme critère de qualité | Les valeurs changent par construction ; ce qui compte est la structure | Comparer les regroupements de variables, pas les coefficients isolés |
+| S'inquiéter de l'absence du menu Rotation avec l'ACP sélectionnée | L'ACP ne suit pas le parcours de rotation factorielle de l'AFE | Revenir à une méthode d'extraction AFE pour accéder aux rotations |
+| Traiter « Aucune rotation » comme une solution finale à interpréter | C'est un point de comparaison pédagogique, rarement la plus lisible | Toujours comparer à au moins une rotation avant d'interpréter |
+
+## Quiz
+
+::: {.callout-note}
+## Question 1 (numérique)
+
+Combien de rotations obliques propose AnafacExp (oblimin, promax, quartimin, geominQ) ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**4.** AnafacExp propose quatre rotations obliques (oblimin, promax, quartimin, geominQ) et quatre rotations orthogonales (varimax, quartimax, equamax, geominT), en plus de l'option « Aucune ».
+:::
+
+::: {.callout-note}
+## Question 2 (vrai ou faux)
+
+Vrai ou faux : deux rotations orthogonales différentes (par exemple varimax et quartimax), appliquées à la même solution extraite, reproduisent exactement la même matrice $\boldsymbol{\Lambda}\boldsymbol{\Lambda}^{\top}$.
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**Vrai.** Puisque $\mathbf{T}\mathbf{T}^{\top} = \mathbf{I}$ pour toute rotation orthogonale, $(\boldsymbol{\Lambda}\mathbf{T})(\boldsymbol{\Lambda}\mathbf{T})^{\top} = \boldsymbol{\Lambda}\boldsymbol{\Lambda}^{\top}$ quelle que soit la rotation orthogonale utilisée. Seule l'orientation — et donc la facilité d'interprétation — change.
+:::
+
+::: {.callout-note}
+## Question 3 (diagnostic de scénario)
+
+Une chercheuse compare oblimin et varimax sur les mêmes données. Avec oblimin, la corrélation maximale entre facteurs ($\boldsymbol{\Phi}$) est de .52. Que devrait-elle en conclure à propos du choix entre rotation orthogonale et oblique ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+Une corrélation de .52 entre facteurs n'est pas négligeable. Forcer l'indépendance avec varimax reviendrait à ignorer une relation substantiellement importante entre les dimensions. À moins d'une raison théorique justifiant des facteurs strictement indépendants, la rotation oblique semble ici plus appropriée pour représenter fidèlement la structure des données.
+:::
+
+## Exercices
+
+**Exercice 6.1.** Dans AnafacExp, chargez le **BFI — Big Five Inventory** et estimez une solution à cinq facteurs avec **Principal Axis**.
+
+Comparez successivement `oblimin` et `varimax`. Les mêmes ensembles de variables définissent-ils les mêmes facteurs ? Les loadings secondaires changent-ils ? Avec oblimin, que montre la matrice des corrélations entre facteurs ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 6.1
+
+Les deux rotations devraient généralement faire ressortir une structure globale semblable, mais la répartition précise des loadings peut varier.
+
+Avec oblimin, les facteurs peuvent être corrélés. La matrice $\boldsymbol{\Phi}$ fournit donc une information supplémentaire sur leurs relations. Avec varimax, ces corrélations sont contraintes à zéro par définition.
+
+La comparaison doit surtout déterminer si l'hypothèse d'indépendance imposée par varimax paraît substantiellement raisonnable ou si la solution oblique représente mieux la structure des construits.
+:::
+
+**Exercice 6.2.** Toujours avec le BFI, comparez `oblimin`, `promax`, `quartimin` et `geominQ` sans modifier le nombre de facteurs ni la méthode d'extraction.
+
+Repérez les éléments de la solution qui demeurent stables à travers les rotations et ceux qui changent davantage. Que vous apprend cette comparaison sur la robustesse de votre interprétation ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 6.2
+
+Si plusieurs rotations obliques produisent des regroupements de variables semblables, les grandes lignes de la structure semblent peu dépendantes du critère précis de rotation.
+
+Les variations dans certains loadings secondaires restent néanmoins importantes à examiner. Elles peuvent signaler des variables dont l'appartenance factorielle est moins nette ou des dimensions qui se chevauchent davantage.
+
+La robustesse d'une interprétation repose donc moins sur l'identité parfaite des coefficients que sur la stabilité de la structure substantielle.
+:::
+
+**Exercice 6.3.** Estimez une solution à plusieurs facteurs avec **Aucune rotation**, puis appliquez `oblimin`.
+
+Décrivez ce que la rotation change dans la lisibilité de la matrice des loadings. Pourquoi la solution tournée peut-elle être beaucoup plus facile à nommer même si la qualité globale de représentation des données n'a pas fondamentalement changé ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 6.3
+
+La solution non tournée tend à concentrer davantage les associations sur les premiers facteurs et peut répartir les loadings d'une manière difficile à interpréter.
+
+La rotation redistribue ces associations afin d'obtenir une structure plus simple. Elle ne découvre pas de nouvelles données; elle fournit une orientation plus utile des mêmes dimensions factorielles.
+
+C'est pourquoi la rotation est avant tout un outil d'interprétation.
+:::

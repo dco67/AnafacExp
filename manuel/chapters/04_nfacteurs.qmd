@@ -1,0 +1,755 @@
+# Détermination du nombre de facteurs {#sec-nfacteurs}
+
+```{r}
+#| label: setup
+#| include: false
+
+source("_setup.R")
+
+data(
+  bfi,
+  package = "psych"
+)
+
+vars <- c(
+  paste0("N", 1:5),
+  paste0("E", 1:5),
+  paste0("O", 1:5),
+  paste0("A", 1:5),
+  paste0("C", 1:5)
+)
+
+bfi_items <- bfi[, vars]
+
+bfi_items <- bfi_items[
+  complete.cases(bfi_items),
+]
+
+R_bfi <- cor(
+  bfi_items,
+  use = "complete.obs"
+)
+```
+
+::: {.callout-tip}
+## Objectifs d'apprentissage
+
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- Expliquer pourquoi le nombre de facteurs repose sur plusieurs sources d'information plutôt que sur une règle unique
+- Appliquer le critère de Kaiser et en reconnaître les limites
+- Interpréter un scree plot et une analyse parallèle
+- Expliquer le principe du test MAP et celui de l'EGA
+- Justifier pourquoi l'interprétabilité substantielle fait partie intégrante de cette décision, et non une étape séparée qui la suit
+:::
+
+::: {.callout-important}
+## Idée centrale
+
+Aucune statistique unique ne révèle le « vrai » nombre de facteurs. Kaiser, scree plot, analyse parallèle, MAP et EGA reposent sur des logiques différentes et peuvent légitimement proposer des réponses différentes. Leur convergence renforce la confiance envers une solution ; leur désaccord indique plutôt quelles solutions voisines méritent d'être estimées et comparées directement — à partir de leurs loadings, de leurs communalités et, surtout, de la possibilité de nommer chaque facteur de façon cohérente.
+:::
+
+::: {.callout-warning}
+## Pièges classiques
+
+- Se fier uniquement au critère de Kaiser (VP > 1), une règle relativement grossière
+- Traiter le nombre le plus souvent suggéré par les méthodes comme un vote majoritaire qui tranche automatiquement la question
+- Chercher dans le scree plot un coude unique et précis, alors que la lecture est parfois ambiguë
+- Retenir un facteur supplémentaire uniquement parce qu'un critère statistique le suggère, sans vérifier qu'il représente une dimension interprétable
+- Forcer la solution vers un nombre de facteurs théoriquement attendu plutôt que d'examiner ce que les données montrent réellement
+:::
+
+## Une décision centrale de l'AFE
+
+Déterminer le nombre de facteurs à retenir est l'une des décisions les plus importantes d'une analyse factorielle exploratoire. Une solution comportant trop peu de facteurs risque de réunir artificiellement des variables qui reflètent des dimensions différentes. À l'inverse, une solution comportant trop de facteurs peut fragmenter la structure, isoler quelques variables et faire apparaître des dimensions difficiles à reproduire ou à interpréter.
+
+Cette décision est délicate parce que le « vrai » nombre de facteurs n'apparaît pas directement dans les données. Différentes méthodes cherchent à distinguer la structure substantielle de la variation attribuable à l'échantillonnage ou à des particularités de la matrice de corrélation, mais elles ne reposent pas toutes sur le même raisonnement.
+
+Il est donc normal que deux méthodes puissent parfois proposer des nombres différents de facteurs. Ce désaccord n'est pas nécessairement un problème à éliminer : il indique souvent qu'il faut examiner plus attentivement plusieurs solutions plausibles.
+
+::: {.callout-note icon=false}
+## 📘 Une décision, plusieurs sources d'information
+
+Le choix du nombre de facteurs ne devrait pas reposer sur une seule statistique. Les valeurs propres, le scree plot, l'analyse parallèle, le test MAP et l'EGA apportent des informations différentes sur la dimensionalité des données.
+
+Ces méthodes servent surtout à **délimiter un ensemble de solutions plausibles**. La solution finale doit ensuite être examinée à partir de ses loadings, de ses communalités, de sa stabilité et surtout de la possibilité de donner un sens cohérent aux facteurs obtenus.
+:::
+
+## Les valeurs propres
+
+Une valeur propre indique la quantité de variance associée à une dimension de la matrice de corrélation. Lorsque les valeurs propres sont placées en ordre décroissant, les premières dimensions représentent une part importante de la structure observée, alors que les suivantes deviennent progressivement moins importantes.
+
+Les valeurs propres constituent donc le point de départ de plusieurs méthodes de détermination du nombre de facteurs. Leur interprétation diffère toutefois selon le critère utilisé.
+
+## Le critère de Kaiser
+
+Le critère de Kaiser retient les dimensions dont la valeur propre dépasse 1 :
+
+$$
+m
+=
+\#\{k : \lambda_k > 1\}.
+$$
+
+L'intuition est simple. Une variable standardisée possède une variance égale à 1; une dimension dont la valeur propre dépasse 1 représente donc davantage de variance qu'une seule variable standardisée.
+
+```{r}
+#| label: fig-kaiser
+#| echo: false
+#| fig-cap: "Valeurs propres du BFI et seuil de Kaiser à 1."
+#| fig-height: 5
+
+vp <- eigen(
+  R_bfi
+)$values
+
+df_vp <- data.frame(
+  Dimension = seq_along(vp),
+  VP = vp
+)
+
+kaiser_n <- sum(
+  vp > 1
+)
+
+ggplot(
+  df_vp,
+  aes(
+    x = Dimension,
+    y = VP
+  )
+) +
+  geom_line(
+    color = col_bleu,
+    linewidth = 1.2
+  ) +
+  geom_point(
+    aes(
+      shape = VP > 1
+    ),
+    size = 3.5
+  ) +
+  geom_hline(
+    yintercept = 1,
+    linetype = "dashed",
+    color = col_rouge,
+    linewidth = 0.9
+  ) +
+  annotate(
+    "text",
+    x = max(df_vp$Dimension) * 0.72,
+    y = 1.25,
+    label = paste0(
+      "Kaiser : ",
+      kaiser_n,
+      " dimensions"
+    ),
+    size = 4.5,
+    color = col_rouge
+  ) +
+  scale_shape_manual(
+    values = c(
+      "TRUE" = 16,
+      "FALSE" = 1
+    ),
+    guide = "none"
+  ) +
+  scale_x_continuous(
+    breaks = c(
+      1,
+      5,
+      10,
+      15,
+      20,
+      25
+    )
+  ) +
+  labs(
+    title = "Valeurs propres — BFI",
+    subtitle = "La ligne pointillée représente le seuil VP = 1",
+    x = "Dimension",
+    y = "Valeur propre"
+  ) +
+  theme_afe(
+    base_size = 15
+  )
+```
+
+Dans cet exemple, le critère de Kaiser produit une suggestion légèrement différente de la structure à cinq dimensions généralement associée au Big Five. Cette divergence est pédagogiquement utile : elle montre précisément pourquoi une décision aussi importante ne devrait pas être fondée sur une règle unique.
+
+::: {.callout-warning}
+## Limites du critère de Kaiser
+
+Le seuil de 1 est facile à appliquer, ce qui explique en partie sa popularité. Il demeure toutefois une règle relativement grossière et peut retenir trop ou trop peu de dimensions selon la structure des données.
+
+Le critère de Kaiser est donc utile comme information descriptive, mais sa suggestion doit être confrontée à d'autres méthodes et à l'examen des solutions factorielles elles-mêmes.
+:::
+
+## Le scree plot
+
+Le **scree plot**, ou graphique des valeurs propres, représente les valeurs propres en ordre décroissant. On cherche visuellement l'endroit où leur diminution rapide laisse place à une pente beaucoup plus faible.
+
+Cette rupture est souvent appelée le **coude** du graphique. Les dimensions situées avant ce changement de pente sont généralement considérées comme davantage porteuses de structure, tandis que celles qui suivent contribuent de façon plus graduelle.
+
+```{r}
+#| label: fig-scree-annote
+#| echo: false
+#| fig-cap: "Scree plot du BFI. La lecture du changement de pente suggère une zone autour de cinq dimensions."
+#| fig-height: 5
+
+ggplot(
+  df_vp[
+    df_vp$Dimension <= 12,
+  ],
+  aes(
+    x = Dimension,
+    y = VP
+  )
+) +
+  geom_line(
+    color = col_gris,
+    linewidth = 1.1
+  ) +
+  geom_point(
+    size = 3.5,
+    color = col_bleu
+  ) +
+  geom_vline(
+    xintercept = 5.5,
+    linetype = "dashed",
+    color = col_orange,
+    linewidth = 0.9
+  ) +
+  annotate(
+    "text",
+    x = 6.3,
+    y = max(vp) * 0.78,
+    label = "Changement de pente\nà examiner",
+    color = col_orange,
+    size = 4.5,
+    hjust = 0
+  ) +
+  scale_x_continuous(
+    breaks = 1:12
+  ) +
+  labs(
+    title = "Scree plot — BFI",
+    x = "Dimension",
+    y = "Valeur propre"
+  ) +
+  theme_afe(
+    base_size = 15
+  )
+```
+
+Le principal avantage du scree plot est de rendre la structure des valeurs propres immédiatement visible. Sa limite est précisément cette dimension visuelle : certains graphiques présentent un coude très net, alors que d'autres offrent plusieurs changements de pente plausibles.
+
+Il ne faut donc pas forcer une précision que le graphique ne possède pas. Lorsqu'une zone située entre quatre et six facteurs semble plausible, cette incertitude constitue une information importante : les solutions voisines doivent alors être examinées plutôt que de prétendre que le graphique fournit une réponse exacte.
+
+## L'analyse parallèle
+
+L'analyse parallèle ajoute un point de comparaison que les deux approches précédentes ne possèdent pas. Elle compare les valeurs propres observées à celles obtenues dans des données aléatoires présentant une taille d'échantillon et un nombre de variables comparables.
+
+L'idée est que même des données sans véritable structure produisent des valeurs propres différentes de zéro simplement par fluctuation d'échantillonnage. Une valeur propre observée devient donc intéressante lorsqu'elle dépasse ce que l'on pourrait raisonnablement obtenir dans des données aléatoires.
+
+```{r}
+#| label: fig-parallel
+#| echo: false
+#| fig-cap: "Analyse parallèle du BFI. Les valeurs propres observées sont comparées à celles obtenues à partir de données aléatoires."
+#| fig-height: 5
+#| cache: true
+
+set.seed(42)
+
+pa_res <- psych::fa.parallel(
+  bfi_items,
+  n.iter = 100,
+  plot = FALSE,
+  fm = "pa",
+  fa = "fa"
+)
+
+n_pa <- min(
+  length(
+    pa_res$fa.values
+  ),
+  15
+)
+
+df_pa <- data.frame(
+  Dimension = rep(
+    seq_len(n_pa),
+    2
+  ),
+  VP = c(
+    pa_res$fa.values[
+      seq_len(n_pa)
+    ],
+    pa_res$fa.sim[
+      seq_len(n_pa)
+    ]
+  ),
+  Type = rep(
+    c(
+      "Observées",
+      "Référence aléatoire"
+    ),
+    each = n_pa
+  )
+)
+
+ggplot(
+  df_pa,
+  aes(
+    x = Dimension,
+    y = VP,
+    color = Type,
+    linetype = Type
+  )
+) +
+  geom_line(
+    linewidth = 1.2
+  ) +
+  geom_point(
+    size = 3
+  ) +
+  geom_hline(
+    yintercept = 0,
+    linetype = "dotted",
+    color = col_gris
+  ) +
+  scale_color_manual(
+    values = c(
+      "Observées" = col_bleu,
+      "Référence aléatoire" = col_rouge
+    )
+  ) +
+  scale_x_continuous(
+    breaks = seq_len(n_pa)
+  ) +
+  labs(
+    title = "Analyse parallèle — BFI",
+    subtitle = paste0(
+      "Suggestion obtenue : ",
+      pa_res$nfact,
+      " facteur(s)"
+    ),
+    x = "Dimension",
+    y = "Valeur propre",
+    color = NULL,
+    linetype = NULL
+  ) +
+  theme_afe(
+    base_size = 15
+  )
+```
+
+Dans l'analyse parallèle, les dimensions sont retenues tant que les valeurs propres observées demeurent supérieures à la référence issue des données aléatoires. Cette logique explique pourquoi la méthode est généralement plus informative qu'un simple seuil fixe appliqué aux valeurs propres.
+
+Le résultat demeure néanmoins une **suggestion statistique**. L'analyse parallèle ne peut pas déterminer si les facteurs retenus correspondent à des regroupements de variables cohérents ni si une solution possède un sens substantiel.
+
+## Le test MAP
+
+Le test MAP (*Minimum Average Partial*) de Velicer adopte une autre stratégie. Après avoir retiré successivement l'effet des premières dimensions, il examine l'importance moyenne des corrélations partielles qui subsistent.
+
+On peut représenter son principe par :
+
+$$
+\text{MAP}(m)
+=
+\frac{
+\sum_{i \neq j}
+r_{ij\cdot 1\ldots m}^{\,2}
+}{
+p(p-1)
+}.
+$$
+
+Le nombre de dimensions retenu correspond au point où cette quantité atteint son minimum. Avant ce point, il reste encore une structure commune à extraire; au-delà, le retrait de dimensions supplémentaires ne simplifie plus utilement la structure résiduelle.
+
+```{r}
+#| label: fig-map
+#| echo: false
+#| fig-cap: "Test MAP du BFI. Le minimum de la courbe indique le nombre de dimensions suggéré par ce critère."
+#| fig-height: 5
+
+vss_res <- psych::vss(
+  bfi_items,
+  n = min(
+    ncol(bfi_items) - 2,
+    8
+  ),
+  rotate = "none",
+  fm = "minres",
+  plot = FALSE
+)
+
+map_vals <- vss_res$map
+
+map_n <- which.min(
+  map_vals
+)
+
+df_map <- data.frame(
+  Dimension = seq_along(
+    map_vals
+  ),
+  MAP = map_vals
+)
+
+ggplot(
+  df_map,
+  aes(
+    x = Dimension,
+    y = MAP
+  )
+) +
+  geom_line(
+    color = col_violet,
+    linewidth = 1.2
+  ) +
+  geom_point(
+    size = 3.5,
+    color = col_violet
+  ) +
+  geom_point(
+    data = df_map[
+      map_n,
+      ,
+      drop = FALSE
+    ],
+    size = 5,
+    color = col_rouge
+  ) +
+  annotate(
+    "text",
+    x = map_n + 0.35,
+    y = map_vals[map_n],
+    label = paste0(
+      "Minimum : ",
+      map_n
+    ),
+    color = col_rouge,
+    size = 4.5,
+    hjust = 0
+  ) +
+  scale_x_continuous(
+    breaks = seq_along(
+      map_vals
+    )
+  ) +
+  labs(
+    title = "Test MAP — BFI",
+    x = "Nombre de dimensions retirées",
+    y = "Corrélation partielle moyenne au carré"
+  ) +
+  theme_afe(
+    base_size = 15
+  )
+```
+
+L'analyse parallèle et le MAP peuvent converger vers la même solution, mais ce n'est pas obligatoire. Leur accord renforce l'intérêt d'examiner cette solution; leur désaccord indique plutôt qu'il faut étudier plusieurs nombres de facteurs possibles.
+
+## L'EGA : une perspective différente
+
+L'**Exploratory Graph Analysis (EGA)** aborde la dimensionalité à partir d'un réseau. Les variables sont représentées comme des nœuds reliés selon leurs relations, puis un algorithme recherche des communautés de variables qui présentent une organisation relativement cohérente.
+
+Chaque communauté détectée constitue alors une dimension potentielle. L'EGA ne reproduit donc pas simplement le raisonnement des valeurs propres, de l'analyse parallèle ou du MAP : elle fournit une autre perspective sur la manière dont les variables se regroupent.
+
+```{r}
+#| label: fig-ega
+#| echo: false
+#| fig-cap: "Exploratory Graph Analysis du BFI. Les communautés détectées constituent des dimensions candidates."
+#| fig-height: 7
+#| cache: true
+
+set.seed(42)
+
+ega_res <- EGAnet::EGA(
+  bfi_items,
+  model = "glasso",
+  plot.EGA = FALSE
+)
+
+n_ega <- length(
+  unique(
+    ega_res$wc
+  )
+)
+
+plot(
+  ega_res
+)
+```
+
+Dans le BFI, l'EGA peut être comparée aux méthodes fondées sur les valeurs propres et les corrélations résiduelles. Lorsqu'elles convergent vers une structure voisine, cette convergence est rassurante. Lorsqu'elles divergent, l'EGA peut aider à comprendre si certaines variables forment des regroupements qui ne sont pas aussi clairement représentés par les autres méthodes.
+
+L'EGA doit toutefois être interprétée comme une source d'information supplémentaire, et non comme un arbitre chargé de départager automatiquement les méthodes précédentes.
+
+## Comparer les différentes suggestions
+
+Les méthodes étudiées ne répondent pas exactement à la même question. Il est donc tout à fait possible qu'elles proposent des nombres différents de facteurs.
+
+```{r}
+#| label: tbl-synthese-criteres
+#| echo: false
+#| tbl-cap: "Comparaison des critères de sélection du nombre de facteurs — BFI"
+
+data.frame(
+  Critère = c(
+    "Kaiser (VP > 1)",
+    "Scree plot",
+    "Analyse parallèle",
+    "Test MAP",
+    "EGA"
+  ),
+  `Nombre suggéré` = c(
+    as.character(
+      kaiser_n
+    ),
+    "environ 5",
+    as.character(
+      pa_res$nfact
+    ),
+    as.character(
+      map_n
+    ),
+    as.character(
+      n_ega
+    )
+  ),
+  Apport = c(
+    "Repère simple fondé sur les valeurs propres",
+    "Lecture visuelle du changement de pente",
+    "Comparaison avec une structure obtenue au hasard",
+    "Examen de la structure résiduelle",
+    "Détection de communautés dans un réseau"
+  ),
+  check.names = FALSE
+) |>
+  afe_kable()
+```
+
+Ce tableau ne doit pas être lu comme un bulletin de vote. Trois méthodes suggérant cinq facteurs et deux méthodes en suggérant six ne signifient pas automatiquement que cinq constitue la « bonne » réponse.
+
+La comparaison sert plutôt à repérer une **zone plausible**. Si les méthodes se concentrent autour de quatre, cinq et six facteurs, il devient particulièrement instructif d'estimer ces solutions et d'examiner ce qui change lorsqu'un facteur est ajouté ou retiré.
+
+## Comparer les solutions voisines
+
+Une solution comportant un facteur de moins peut fusionner deux dimensions qui deviennent beaucoup plus faciles à distinguer dans la solution suivante. À l'inverse, ajouter un facteur peut simplement isoler quelques variables sans créer une dimension substantiellement cohérente.
+
+C'est pourquoi la détermination du nombre de facteurs ne se termine pas avec le tableau des critères. Elle se poursuit dans l'analyse des **solutions candidates** : structure des loadings, communalités, associations avec plusieurs facteurs, nombre de variables contribuant aux dimensions, résidus et possibilité de nommer les facteurs de façon cohérente.
+
+::: {.callout-important}
+## L'interprétabilité est déterminante
+
+Les critères statistiques indiquent quelles solutions méritent d'être examinées. Ils ne peuvent pas déterminer à eux seuls si les facteurs obtenus représentent des dimensions qui ont un sens.
+
+Entre plusieurs solutions statistiquement plausibles, il faut privilégier celle qui offre le meilleur équilibre entre **simplicité, qualité de représentation et interprétabilité substantielle**.
+
+Un facteur supplémentaire n'est pas justifié simplement parce qu'une méthode statistique le suggère. Il doit également améliorer notre compréhension de la structure des variables.
+:::
+
+## Exemple du BFI
+
+Le BFI est particulièrement instructif parce qu'une structure théorique à cinq grandes dimensions de personnalité est déjà connue. Certains critères peuvent néanmoins proposer un nombre légèrement différent de dimensions.
+
+Ce désaccord ne doit pas être considéré comme une erreur. Les données empiriques ne reproduisent jamais parfaitement une structure théorique, et certains items peuvent présenter des relations plus complexes avec les différentes dimensions.
+
+L'analyse factorielle doit donc distinguer deux choses : ce que suggèrent les **indices statistiques de dimensionalité** et ce que révèlent réellement les **solutions factorielles obtenues**. La théorie peut guider l'interprétation, mais elle ne doit pas servir à forcer artificiellement les données vers une solution prédéterminée.
+
+::: {.callout-note icon=false}
+## 🖥️ Dans AnafacExp
+
+Dans **🔍 Préliminaires → Nombre de facteurs** (@fig-app-scree, @fig-app-parallele-map, @fig-app-ega), AnafacExp rassemble les différentes perspectives utilisées dans ce chapitre : valeurs propres et scree plot, analyse parallèle, MAP, EGA et comparaison des suggestions.
+
+Ne cherchez pas uniquement le nombre qui apparaît le plus souvent. Lorsque plusieurs solutions demeurent plausibles, utilisez ensuite **Analyse** pour les comparer concrètement. Examinez ce qui arrive aux loadings, aux communalités et à l'interprétation lorsque vous ajoutez ou retirez un facteur.
+:::
+
+![Scree plot et valeurs propres pour le BFI dans AnafacExp. La ligne pointillée marque le critère de Kaiser (VP = 1).](images/fig4_1.png){#fig-app-scree}
+
+![Analyse parallèle et test MAP affichés côte à côte dans AnafacExp.](images/fig4_2a.png){#fig-app-parallele-map}
+
+![Exploratory Graph Analysis (EGA) du BFI : chaque communauté détectée dans le réseau correspond à une dimension potentielle.](images/fig4_2b.png){#fig-app-ega}
+
+## Ce qu'il faut retenir
+
+Le nombre de facteurs n'est généralement pas déterminé par une formule unique. Kaiser, scree plot, analyse parallèle, MAP et EGA fournissent des perspectives différentes sur la dimensionalité des données.
+
+La convergence de plusieurs méthodes augmente l'intérêt d'une solution, mais leur désaccord est lui aussi informatif. Il indique souvent qu'il faut examiner plusieurs solutions voisines plutôt que chercher artificiellement une réponse unique dans les diagnostics préliminaires.
+
+Le choix final repose sur l'ensemble des informations disponibles. Une solution doit être suffisamment parcimonieuse pour éviter de fragmenter inutilement la structure, mais suffisamment riche pour représenter les relations importantes entre les variables.
+
+Surtout, **un facteur doit pouvoir être interprété**. L'interprétabilité substantielle n'est pas une étape décorative réalisée après le choix statistique du nombre de facteurs : elle fait partie intégrante de cette décision.
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est problématique | Ce qu'il faut faire à la place |
+|---|---|---|
+| Se fier uniquement au critère de Kaiser | Règle grossière, tendant parfois à sur- ou sous-estimer le nombre de facteurs | Compléter avec le scree plot, l'analyse parallèle, le MAP et l'EGA |
+| Compter les « votes » des méthodes comme dans une élection | Les méthodes ne répondent pas à la même question ; leur nombre n'a pas de valeur statistique cumulative | Chercher la convergence, et comprendre pourquoi elles divergent le cas échéant |
+| Chercher un coude unique et précis dans le scree plot | La lecture visuelle est parfois ambiguë, avec plusieurs changements de pente plausibles | Considérer une zone plausible plutôt qu'un chiffre exact |
+| Retenir un facteur supplémentaire uniquement parce qu'un indice statistique le suggère | Le facteur peut être statistiquement soutenu tout en étant substantiellement vide | Vérifier qu'il repose sur plusieurs variables cohérentes et interprétables |
+| Forcer la solution vers un nombre de facteurs théoriquement attendu | Ignore ce que les données montrent réellement | Comparer la structure empirique à la théorie, sans la lui imposer |
+
+## Quiz
+
+::: {.callout-note}
+## Question 1 (numérique)
+
+Selon le critère de Kaiser, une dimension est retenue lorsque sa valeur propre dépasse quelle valeur ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**1.** L'intuition est qu'une variable standardisée possède une variance de 1 ; une dimension représentant moins de variance qu'une seule variable n'apporte donc pas d'information suffisante pour être retenue selon ce critère.
+:::
+
+::: {.callout-note}
+## Question 2 (vrai ou faux)
+
+Vrai ou faux : si l'analyse parallèle, le MAP et l'EGA suggèrent tous les trois cinq facteurs, cela démontre que cinq est le nombre correct de facteurs.
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**Faux.** Cette convergence renforce considérablement la confiance envers une solution à cinq facteurs et justifie de l'examiner en priorité, mais il s'agit toujours d'une suggestion statistique. La décision finale doit aussi tenir compte de l'interprétabilité substantielle de la solution obtenue.
+:::
+
+::: {.callout-note}
+## Question 3 (diagnostic de scénario)
+
+L'analyse parallèle suggère 4 facteurs, le MAP en suggère 6. Dans la solution à 6 facteurs, le sixième facteur ne comporte que deux variables aux loadings modérés (autour de .35), toutes deux également associées à un autre facteur. Que devrait faire l'analyste ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+Plutôt que de trancher immédiatement pour 4 ou 6, l'analyste devrait estimer les solutions voisines (4, 5 et 6 facteurs) et comparer ce que chacune apporte. Ici, le sixième facteur semble faible et mal défini — peu de variables, loadings modérés, associations croisées avec un autre facteur — ce qui plaide plutôt en faveur d'une solution plus parcimonieuse (4 ou 5 facteurs), sauf si ce facteur correspond à une dimension théoriquement importante qui justifierait de l'examiner davantage.
+:::
+
+## Exercices
+
+**Exercice 4.1.** Les données de Holzinger et Swineford comprennent neuf variables. Examinez le critère de Kaiser, l'analyse parallèle et le MAP. Comparez leurs suggestions et déterminez quelles solutions voisines mériteraient d'être examinées plus attentivement.
+
+```{r}
+#| label: ex-hs-nfact
+#| echo: false
+
+data(
+  HolzingerSwineford1939,
+  package = "lavaan"
+)
+
+hs <- HolzingerSwineford1939[
+  ,
+  paste0(
+    "x",
+    1:9
+  )
+]
+
+R_hs <- cor(
+  hs
+)
+```
+
+::: {.callout-caution collapse="true"}
+## Solution — Exercice 4.1
+
+```{r}
+#| label: sol-41
+#| echo: false
+#| cache: true
+
+vp_hs <- eigen(
+  R_hs
+)$values
+
+kaiser_hs <- sum(
+  vp_hs > 1
+)
+
+set.seed(42)
+
+pa_hs <- psych::fa.parallel(
+  hs,
+  n.iter = 100,
+  plot = FALSE,
+  fm = "pa",
+  fa = "fa"
+)
+
+map_hs <- tryCatch(
+  {
+    vss_r <- psych::vss(
+      R_hs,
+      n = min(
+        ncol(hs) - 2,
+        5
+      ),
+      rotate = "none",
+      fm = "minres",
+      n.obs = nrow(hs),
+      plot = FALSE
+    )
+
+    which.min(
+      vss_r$map
+    )
+  },
+  error = function(e) {
+    NA_integer_
+  }
+)
+
+data.frame(
+  Critère = c(
+    "Kaiser",
+    "Analyse parallèle",
+    "MAP"
+  ),
+  `Nombre suggéré` = c(
+    kaiser_hs,
+    pa_hs$nfact,
+    map_hs
+  ),
+  check.names = FALSE
+) |>
+  afe_kable()
+```
+
+Dans ces données, les critères fournissent une indication sur la zone de dimensionalité à examiner. Si les méthodes convergent vers une solution voisine de trois facteurs, cette convergence constitue une bonne raison d'étudier attentivement cette solution.
+
+La démarche ne doit toutefois pas s'arrêter au chiffre obtenu. Il faut ensuite estimer les solutions candidates et vérifier si les variables se regroupent en dimensions suffisamment distinctes et interprétables.
+:::
+
+**Exercice 4.2.** Imaginez que l'analyse parallèle suggère quatre facteurs, que le MAP en suggère cinq et que l'EGA détecte cinq communautés. Le scree plot présente quant à lui un changement de pente qui pourrait raisonnablement être situé après le quatrième ou le cinquième facteur.
+
+Expliquez pourquoi il serait préférable d'estimer les solutions à quatre et cinq facteurs plutôt que de simplement conclure que « cinq gagne trois méthodes contre deux ».
+
+::: {.callout-caution collapse="true"}
+## Solution — Exercice 4.2
+
+Les méthodes ne constituent pas des votes indépendants portant tous sur la même propriété. Leur nombre ne permet donc pas de transformer automatiquement la suggestion la plus fréquente en décision finale.
+
+Les solutions à quatre et cinq facteurs sont toutes deux soutenues par certains indices. Il faut donc examiner ce que le cinquième facteur apporte réellement : sépare-t-il deux regroupements substantiellement différents, améliore-t-il la représentation de certaines variables ou crée-t-il plutôt une dimension faible et difficile à interpréter ?
+
+Si la solution à cinq facteurs produit une structure claire et substantiellement cohérente, elle peut être préférable. Si le facteur supplémentaire ne possède pas de sens convaincant ou ne repose que sur quelques associations fragiles, la solution à quatre facteurs peut être plus défendable malgré le nombre de méthodes suggérant cinq.
+:::
+
+**Exercice 4.3.** Une solution à six facteurs présente de meilleurs résultats selon certains critères de dimensionalité qu'une solution à cinq facteurs. Cependant, le sixième facteur ne comporte que deux variables fortement associées, et ces variables possèdent également des associations appréciables avec d'autres facteurs.
+
+Expliquez pourquoi cette information doit intervenir dans la décision concernant le nombre de facteurs retenu.
+
+::: {.callout-caution collapse="true"}
+## Solution — Exercice 4.3
+
+La suggestion statistique d'un facteur supplémentaire indique que la solution à six facteurs mérite d'être examinée, mais elle ne suffit pas à établir que cette solution est préférable.
+
+Un facteur reposant sur peu de variables et dont la signification chevauche fortement les autres dimensions peut être difficile à interpréter et potentiellement moins stable. Il faut alors comparer cette solution à celle comportant cinq facteurs et déterminer si la séparation supplémentaire apporte une compréhension substantielle réelle de la structure.
+
+Le choix du nombre de facteurs est donc achevé seulement lorsque les diagnostics statistiques et l'interprétation de la solution ont été considérés ensemble.
+:::

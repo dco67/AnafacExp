@@ -1,0 +1,702 @@
+# Fiabilité et validité {#sec-fiabilite}
+
+```{r}
+#| label: setup
+#| include: false
+
+source("_setup.R")
+
+data(
+  bfi,
+  package = "psych"
+)
+
+vars <- c(
+  paste0("N", 1:5),
+  paste0("E", 1:5),
+  paste0("O", 1:5),
+  paste0("A", 1:5),
+  paste0("C", 1:5)
+)
+
+bfi_items <- bfi[, vars]
+
+bfi_items <- bfi_items[
+  complete.cases(bfi_items),
+]
+
+res_bfi <- psych::fa(
+  bfi_items,
+  nfactors = 5,
+  fm = "pa",
+  rotate = "oblimin",
+  missing = TRUE
+)
+
+lam <- as.data.frame(
+  unclass(
+    res_bfi$loadings
+  )
+)
+
+seuil <- 0.35
+```
+
+::: {.callout-tip}
+## Objectifs d'apprentissage
+
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- Distinguer la fiabilité (cohérence interne) de la validité
+- Calculer et interpréter l'alpha de Cronbach et en reconnaître les limites
+- Expliquer en quoi l'oméga de McDonald diffère de l'alpha
+- Comprendre le principe de l'AVE et du critère de Fornell-Larcker pour la validité convergente et discriminante
+- Situer précisément ce que l'onglet Fiabilité d'AnafacExp calcule et ce qui relève d'un prolongement méthodologique présenté dans le manuel
+:::
+
+::: {.callout-important}
+## Idée centrale
+
+La fiabilité n'est pas une propriété fixe d'un instrument : elle dépend du groupe d'items retenu, lui-même issu directement de la structure factorielle. Un alpha élevé peut apparaître même en présence de plusieurs dimensions corrélées, c'est pourquoi l'AFE doit précéder l'examen de la fiabilité, jamais l'inverse. Et une échelle cohérente n'est pas automatiquement une échelle valide — fiabilité et validité répondent à des questions différentes.
+:::
+
+::: {.callout-warning}
+## Pièges classiques
+
+- Considérer la fiabilité comme une propriété fixe et universelle d'un instrument
+- Croire qu'un alpha élevé démontre l'unidimensionnalité d'un ensemble d'items
+- Ajouter des items similaires simplement pour augmenter l'alpha, sans apport substantiel réel
+- Confondre un coefficient de fiabilité élevé avec une preuve de validité
+- Chercher l'AVE ou le critère de Fornell-Larcker dans l'onglet Fiabilité d'AnafacExp, alors que ce sont des prolongements présentés dans le manuel
+:::
+
+## De la structure factorielle à un ensemble d'items
+
+L'AFE permet d'identifier des groupes de variables qui partagent une structure commune. Une fois cette structure interprétée, on peut vouloir utiliser les items associés à une même dimension pour construire un score d'échelle, par exemple en calculant leur somme ou leur moyenne.
+
+Avant de le faire, une nouvelle question doit être posée : **ces items fonctionnent-ils suffisamment ensemble pour qu'il soit raisonnable de les traiter comme les indicateurs d'une même dimension ?** C'est la question de la fiabilité, et plus particulièrement de la cohérence interne.
+
+La fiabilité ne remplace pas l'analyse factorielle. Une valeur élevée d'alpha ou d'oméga ne démontre pas qu'un ensemble d'items est unidimensionnel, pas plus qu'une structure factorielle claire ne garantit automatiquement une forte cohérence interne. Les deux analyses apportent des informations complémentaires.
+
+::: {.callout-note icon=false}
+## 🖥️ Dans AnafacExp
+
+L'onglet **✅ Fiabilité** utilise la solution factorielle actuellement estimée dans **Analyse**.
+
+Pour chaque facteur, AnafacExp regroupe les variables dont le loading absolu dépasse le **Seuil loadings** choisi dans le sidebar, puis présente notamment :
+
+- le facteur;
+- le nombre d'items retenus;
+- les items concernés;
+- l'alpha de Cronbach;
+- l'oméga de McDonald.
+
+Le contenu de cet onglet dépend donc directement de votre solution factorielle et du seuil de loading utilisé.
+:::
+
+## La fiabilité n'est pas une propriété absolue d'un test
+
+On parle parfois de « la fiabilité du questionnaire » comme si elle constituait une propriété fixe de l'instrument. En réalité, un coefficient de fiabilité décrit le comportement d'un ensemble de scores dans un échantillon et dans certaines conditions d'utilisation.
+
+La valeur obtenue dépend notamment du groupe d'items retenus, de leur nombre, de leurs relations entre eux et de la population étudiée. Deux analyses du même instrument peuvent donc produire des coefficients différents sans que l'une soit nécessairement erronée.
+
+Dans AnafacExp, cette dépendance devient particulièrement visible : si le nombre de facteurs, la rotation ou le seuil de loading modifie le groupe d'items associé à un facteur, le coefficient de fiabilité correspondant peut lui aussi changer.
+
+## L'alpha de Cronbach
+
+L'alpha de Cronbach est l'un des coefficients de cohérence interne les plus utilisés. Pour un ensemble de $k$ items, il peut s'écrire :
+
+$$
+\alpha
+=
+\frac{k}{k-1}
+\left(
+1 -
+\frac{
+\sum_{i=1}^{k}\sigma_i^2
+}{
+\sigma_T^2
+}
+\right),
+$$
+
+où $\sigma_i^2$ représente la variance de l'item $i$ et $\sigma_T^2$ la variance du score total obtenu à partir des $k$ items.
+
+Pour des items standardisés, une autre expression fait intervenir la corrélation inter-items moyenne $\bar r$ :
+
+$$
+\alpha
+=
+\frac{
+k\bar r
+}{
+1 + (k-1)\bar r
+}.
+$$
+
+Cette seconde expression permet de comprendre une caractéristique importante de l'alpha : il dépend à la fois de la **cohérence des items** et de leur **nombre**. Ajouter des items similaires peut donc augmenter l'alpha même si aucune nouvelle information substantielle n'est ajoutée à l'échelle.
+
+::: {.callout-warning}
+## Un alpha élevé ne prouve pas l'unidimensionnalité
+
+Plusieurs groupes de variables fortement corrélées peuvent produire un alpha élevé même lorsque plusieurs dimensions sont présentes.
+
+L'AFE doit donc précéder l'interprétation de la fiabilité dans notre démarche. Nous cherchons d'abord à comprendre la structure des items, puis nous examinons la cohérence interne des groupes substantiellement interprétables.
+:::
+
+## La tau-équivalence
+
+L'interprétation classique de l'alpha comme coefficient de fiabilité repose sur certaines hypothèses. L'une des plus importantes est la **tau-équivalence** : les items sont supposés mesurer le même facteur avec des contributions vraies équivalentes, à une constante près.
+
+Dans le langage factoriel, cette hypothèse correspond approximativement à une situation où les items ont des loadings semblables sur la dimension mesurée. Or les données réelles respectent rarement parfaitement cette condition.
+
+C'est l'une des raisons pour lesquelles l'alpha ne doit pas être considéré comme une mesure universellement suffisante de la fiabilité.
+
+## L'oméga de McDonald
+
+L'oméga repose plus directement sur un modèle factoriel et permet aux items de contribuer différemment à la dimension commune. Il est donc particulièrement naturel dans un manuel où la structure factorielle vient d'être estimée.
+
+Dans un modèle unidimensionnel simple à variables standardisées, son principe peut être représenté par :
+
+$$
+\omega
+=
+\frac{
+\left(
+\sum_{i=1}^{k}\lambda_i
+\right)^2
+}{
+\left(
+\sum_{i=1}^{k}\lambda_i
+\right)^2
++
+\sum_{i=1}^{k}\theta_i
+},
+$$
+
+où $\lambda_i$ représente le loading de l'item $i$ et $\theta_i$ sa variance unique ou résiduelle.
+
+Contrairement à l'alpha, l'oméga n'exige pas que tous les items contribuent de manière identique au facteur. Des loadings différents peuvent donc être explicitement pris en compte.
+
+::: {.callout-note icon=false}
+## 📘 Alpha et oméga répondent à la même famille de questions, mais différemment
+
+L'alpha décrit la cohérence interne à partir des relations entre les items et repose sur des hypothèses relativement fortes pour être interprété comme coefficient de fiabilité.
+
+L'oméga s'appuie davantage sur la structure factorielle et accepte des contributions différentes des items. Il constitue donc souvent un complément très utile à l'alpha.
+
+Une proximité entre $\alpha$ et $\omega$ peut être rassurante, mais **elle ne prouve pas à elle seule la tau-équivalence**. La structure des loadings doit être examinée directement.
+:::
+
+## Exemple : un ensemble d'items du BFI
+
+Prenons les cinq items associés au névrosisme dans le BFI. Nous pouvons examiner simultanément leur alpha et leur oméga.
+
+```{r}
+#| label: tbl-alpha-omega-bfi
+#| tbl-cap: "Alpha et oméga pour les items de névrosisme du BFI"
+#| echo: false
+
+items_N <- bfi_items[
+  ,
+  paste0(
+    "N",
+    1:5
+  )
+]
+
+alpha_N <- psych::alpha(
+  items_N,
+  check.keys = TRUE
+)
+
+omega_N <- suppressWarnings(
+  psych::omega(
+    items_N,
+    nfactors = 1,
+    plot = FALSE
+  )
+)
+
+data.frame(
+  Indice = c(
+    "Alpha de Cronbach",
+    "Oméga de McDonald"
+  ),
+  Valeur = c(
+    round(
+      alpha_N$total$raw_alpha,
+      3
+    ),
+    round(
+      omega_N$omega.tot,
+      3
+    )
+  )
+) |>
+  afe_kable(
+  )
+```
+
+Les deux coefficients décrivent ici la cohérence interne du même groupe d'items, mais ils ne doivent pas être transformés en deux votes indépendants donnant un verdict sur l'échelle.
+
+Il faut également revenir à la solution factorielle : les cinq items sont-ils associés à une même dimension ? Leurs loadings sont-ils suffisamment cohérents ? Certains items présentent-ils des associations importantes avec d'autres facteurs ? C'est en combinant ces informations que la fiabilité devient réellement interprétable.
+
+## Faut-il un seuil pour alpha et oméga ?
+
+Des valeurs comme .70, .80 ou .90 sont souvent utilisées comme repères dans la littérature. Elles peuvent être utiles pour situer grossièrement l'ordre de grandeur d'un coefficient, mais elles ne constituent pas des frontières naturelles séparant une échelle « acceptable » d'une échelle « inacceptable ».
+
+Un coefficient doit notamment être interprété en fonction de l'objectif de la mesure. Une échelle utilisée pour comparer des groupes dans une recherche exploratoire et une mesure servant à prendre une décision importante au niveau individuel n'imposent pas nécessairement le même niveau de précision.
+
+Le nombre d'items compte également. Une petite échelle peut présenter une cohérence substantielle raisonnable sans atteindre le même coefficient qu'une longue échelle comportant plusieurs items très similaires.
+
+::: {.callout-tip}
+## Une meilleure question que « est-ce supérieur à .70 ? »
+
+Demandez plutôt :
+
+**Le coefficient est-il suffisamment élevé pour l'usage prévu, compte tenu du nombre d'items, de leur structure factorielle et de leur contenu ?**
+
+Cette question conduit à une interprétation beaucoup plus utile qu'une classification automatique en « bon » ou « mauvais ».
+:::
+
+## Fiabilité par facteur dans AnafacExp
+
+AnafacExp calcule la fiabilité séparément pour les groupes d'items associés à chacun des facteurs de la solution courante.
+
+L'exemple suivant reproduit cette logique pédagogique en utilisant un seuil de loading de .35.
+
+```{r}
+#| label: tbl-fiabilite
+#| echo: false
+#| tbl-cap: "Alpha et oméga par groupe factoriel — BFI"
+
+resultats <- lapply(
+  seq_len(
+    ncol(lam)
+  ),
+  function(j) {
+
+    items_j <- rownames(lam)[
+      abs(
+        lam[, j]
+      ) >= seuil
+    ]
+
+    if (
+      length(items_j) < 2
+    ) {
+      return(
+        NULL
+      )
+    }
+
+    df_j <- bfi_items[
+      ,
+      items_j,
+      drop = FALSE
+    ]
+
+    alpha_j <- tryCatch(
+      psych::alpha(
+        df_j,
+        check.keys = TRUE
+      ),
+      error = function(e) {
+        NULL
+      }
+    )
+
+    omega_j <- tryCatch(
+      suppressWarnings(
+        psych::omega(
+          df_j,
+          nfactors = 1,
+          plot = FALSE
+        )
+      ),
+      error = function(e) {
+        NULL
+      }
+    )
+
+    data.frame(
+      Facteur = paste0(
+        "F",
+        j
+      ),
+      `Nombre d'items` = length(
+        items_j
+      ),
+      Items = paste(
+        items_j,
+        collapse = ", "
+      ),
+      Alpha = if (
+        is.null(alpha_j)
+      ) {
+        NA_real_
+      } else {
+        round(
+          alpha_j$total$raw_alpha,
+          3
+        )
+      },
+      Oméga = if (
+        is.null(omega_j)
+      ) {
+        NA_real_
+      } else {
+        round(
+          omega_j$omega.tot,
+          3
+        )
+      },
+      check.names = FALSE
+    )
+  }
+)
+
+df_fid <- do.call(
+  rbind,
+  Filter(
+    Negate(
+      is.null
+    ),
+    resultats
+  )
+)
+
+afe_kable(
+  df_fid
+)
+```
+
+Ce tableau ressemble à celui que l'étudiant retrouve dans l'onglet **✅ Fiabilité** de l'application (@fig-app-fiabilite). L'information la plus importante n'est toutefois pas seulement la valeur des deux coefficients : il faut regarder **quels items ont effectivement été regroupés pour les calculer**.
+
+Une valeur élevée calculée sur un ensemble d'items substantiellement incohérent ne résout pas le problème de l'interprétation factorielle.
+
+![Alpha de Cronbach et oméga de McDonald par facteur, onglet ✅ Fiabilité d'AnafacExp.](images/fig8_1.png){#fig-app-fiabilite}
+
+## Le seuil de loading influence aussi la fiabilité
+
+Dans AnafacExp, les groupes d'items utilisés pour calculer alpha et oméga sont définis à partir du **Seuil loadings**. Cette décision est pratique, mais elle a une conséquence importante : modifier le seuil peut modifier la composition du groupe et donc la fiabilité calculée.
+
+Avec un seuil plus bas, davantage d'items peuvent entrer dans le groupe. Certains peuvent contribuer faiblement au facteur ou être associés à plusieurs dimensions. Avec un seuil plus élevé, le groupe devient plus sélectif, mais peut aussi perdre des indicateurs substantiellement importants.
+
+Il serait donc incorrect d'ajuster le seuil simplement jusqu'à obtenir le coefficient de fiabilité le plus élevé. Le seuil sert d'abord à représenter une structure factorielle substantiellement défendable.
+
+::: {.callout-important}
+## Ne maximisez pas alpha ou oméga mécaniquement
+
+Une échelle n'est pas meilleure simplement parce que la suppression d'un item augmente légèrement son alpha.
+
+Le retrait d'un item doit aussi être justifié par sa structure factorielle, son contenu, sa contribution à la couverture du construit et l'objectif de l'échelle.
+
+Une fiabilité très élevée peut même parfois refléter une redondance excessive entre plusieurs items presque identiques.
+:::
+
+## Que faire d'un facteur défini par très peu d'items ?
+
+Un facteur reposant sur seulement deux ou trois variables demande une attention particulière. Les coefficients de cohérence interne peuvent être plus instables et dépendent fortement des quelques corrélations disponibles.
+
+Cette situation doit d'abord ramener l'étudiant à l'AFE : le facteur est-il substantiellement clair ? Les loadings sont-ils suffisamment importants ? Existe-t-il des associations multiples ? Le facteur apparaît-il encore lorsque le nombre de facteurs ou la rotation change ?
+
+La fiabilité ne peut pas transformer une dimension factorielle fragile en dimension convaincante. Elle constitue un diagnostic supplémentaire une fois que la structure elle-même mérite d'être interprétée.
+
+## De la fiabilité à la validité
+
+Une échelle peut produire des scores cohérents sans pour autant mesurer le construit que l'on prétend mesurer. C'est la distinction fondamentale entre **fiabilité** et **validité**.
+
+La fiabilité concerne la cohérence ou la précision de la mesure. La validité concerne l'interprétation que l'on peut raisonnablement donner aux scores et la qualité des arguments montrant qu'ils représentent bien le construit visé.
+
+Une bonne fiabilité est donc utile, mais elle ne suffit pas à établir la validité.
+
+::: {.callout-note icon=false}
+## 📘 Une distinction essentielle
+
+Un instrument peut mesurer quelque chose de façon très cohérente tout en mesurant le mauvais construit.
+
+La question de fiabilité est :
+
+> *Les scores sont-ils suffisamment cohérents ?*
+
+La question de validité est :
+
+> *Qu'est-ce que ces scores permettent réellement d'interpréter ?*
+:::
+
+## Validité convergente
+
+La **validité convergente** concerne la convergence d'indicateurs censés représenter la même dimension. Dans une perspective factorielle, des loadings substantiels et une structure cohérente constituent déjà des éléments utiles.
+
+Une mesure souvent utilisée dans les modèles de mesure est la **variance moyenne extraite**, ou AVE (*Average Variance Extracted*) :
+
+$$
+\text{AVE}
+=
+\frac{
+\sum_{i=1}^{k}\lambda_i^2
+}{
+k
+}
+$$
+
+dans une formulation standardisée simple.
+
+Une AVE plus élevée indique qu'une plus grande partie de la variance des indicateurs est associée à la dimension commune. Le repère de .50 est souvent cité parce qu'il correspond à une situation où, en moyenne, le facteur représente environ la moitié de la variance des indicateurs considérés.
+
+Ce repère ne doit toutefois pas être transformé en test automatique de validité. La validité convergente repose sur un ensemble d'arguments, et l'AVE n'en constitue qu'un élément.
+
+```{r}
+#| label: tbl-ave
+#| tbl-cap: "AVE calculée à partir de la solution factorielle du BFI"
+#| echo: false
+
+ave_vec <- sapply(
+  seq_len(
+    ncol(lam)
+  ),
+  function(j) {
+
+    items_j <- rownames(lam)[
+      abs(
+        lam[, j]
+      ) >= seuil
+    ]
+
+    if (
+      length(items_j) == 0
+    ) {
+      return(
+        NA_real_
+      )
+    }
+
+    mean(
+      lam[
+        items_j,
+        j
+      ]^2
+    )
+  }
+)
+
+data.frame(
+  Facteur = paste0(
+    "F",
+    seq_along(
+      ave_vec
+    )
+  ),
+  AVE = round(
+    ave_vec,
+    3
+  )
+) |>
+  afe_kable(
+  )
+```
+
+## Validité discriminante
+
+La **validité discriminante** pose une question différente : les dimensions interprétées comme distinctes sont-elles effectivement suffisamment différenciées ?
+
+Avec une rotation oblique, la matrice $\boldsymbol{\Phi}$ étudiée au chapitre précédent fournit déjà une information importante. Des facteurs très fortement corrélés peuvent indiquer que la distinction entre deux dimensions mérite d'être réexaminée.
+
+Le critère de Fornell-Larcker compare notamment la racine carrée de l'AVE d'un facteur à ses corrélations avec les autres facteurs. Dans sa formulation classique, on cherche :
+
+$$
+\sqrt{\text{AVE}_j}
+>
+|r_{jk}|
+$$
+
+pour les autres facteurs $k$.
+
+```{r}
+#| label: fornell-larcker
+#| echo: false
+#| tbl-cap: "Illustration du critère de Fornell-Larcker — BFI"
+
+phi_mat <- res_bfi$Phi
+
+if (
+  !is.null(phi_mat)
+) {
+
+  FL <- phi_mat
+
+  for (
+    j in seq_along(
+      ave_vec
+    )
+  ) {
+
+    FL[j, j] <- sqrt(
+      ave_vec[j]
+    )
+  }
+
+  FL[
+    upper.tri(
+      FL
+    )
+  ] <- NA
+
+  rownames(FL) <- colnames(FL) <- paste0(
+    "F",
+    seq_len(
+      ncol(FL)
+    )
+  )
+
+  afe_kable(
+    round(
+      FL,
+      3
+    ),
+    na.string = ""
+  )
+}
+```
+
+Cette comparaison peut aider à repérer des dimensions qui se distinguent mal, mais elle appartient à une réflexion plus large sur la qualité du modèle de mesure. Dans une démarche complète de validation, d'autres indices et surtout une **AFC sur de nouvelles données** deviennent particulièrement importants.
+
+## Où se trouvent ces diagnostics dans AnafacExp ?
+
+Il faut ici distinguer clairement ce que l'application calcule directement de ce que le manuel présente comme prolongement méthodologique.
+
+::: {.callout-note icon=false}
+## 🖥️ Dans AnafacExp
+
+L'onglet **✅ Fiabilité** est consacré principalement à **l'alpha et à l'oméga par facteur**, en fonction des items retenus par le seuil de loading.
+
+L'AVE et le critère de Fornell-Larcker présentés dans ce chapitre permettent d'aller plus loin dans la réflexion sur la validité, mais **ils ne constituent pas les résultats principaux de l'onglet Fiabilité d'AnafacExp**.
+
+La validation formelle d'un modèle de mesure relève davantage de l'étape confirmatoire, que nous aborderons dans le chapitre consacré au passage de l'AFE à l'AFC.
+:::
+
+Cette séparation est importante. L'AFE permet d'explorer une structure et de construire une première interprétation. Elle fournit des éléments sur la cohérence et la distinction des dimensions, mais elle ne constitue pas à elle seule une validation définitive de l'instrument.
+
+## Une démarche cohérente dans AnafacExp
+
+La fiabilité devrait être examinée **après** l'interprétation de la structure factorielle, et non avant.
+
+Commencez donc dans **Analyse** par vérifier les loadings, les communalités, les associations multiples et la signification substantielle des facteurs. Une fois les groupes d'items suffisamment clairs, passez à **✅ Fiabilité**.
+
+Examinez alors les items regroupés sous chaque facteur et comparez alpha et oméga. Si un résultat vous surprend, revenez à la solution factorielle : un item faible ou ambigu, un facteur défini par peu de variables ou un choix de seuil peuvent expliquer ce que vous observez.
+
+L'application permet ainsi un aller-retour utile entre **structure** et **cohérence interne**.
+
+## Ce qu'il faut retenir
+
+L'alpha et l'oméga fournissent des informations sur la cohérence interne d'un groupe d'items, mais ils ne remplacent pas l'analyse de sa structure factorielle.
+
+L'alpha dépend des relations inter-items, du nombre d'items et d'hypothèses qui peuvent être restrictives. L'oméga exploite plus directement le modèle factoriel et permet des contributions différentes des items. Il est donc utile de présenter les deux plutôt que de chercher un coefficient unique qui déciderait de la qualité de l'échelle.
+
+Les valeurs .70, .80 ou .90 peuvent servir de repères, mais leur interprétation dépend du contexte et de l'utilisation prévue des scores. Une valeur élevée n'est pas en elle-même la preuve d'une bonne échelle.
+
+Enfin, **fiabilité et validité ne sont pas synonymes**. Une mesure cohérente doit encore être interprétée et validée. L'AVE, les relations entre facteurs et les diagnostics de validité discriminante permettent d'amorcer cette réflexion, qui trouvera son prolongement naturel dans l'analyse factorielle confirmatoire.
+
+## Erreurs fréquentes
+
+| Erreur | Pourquoi c'est problématique | Ce qu'il faut faire à la place |
+|---|---|---|
+| Considérer la fiabilité comme une propriété fixe de l'instrument | Elle dépend du groupe d'items, de leur nombre et de la population étudiée | Recalculer dans le contexte précis d'utilisation, sans généraliser automatiquement |
+| Croire qu'un alpha élevé démontre l'unidimensionnalité | Plusieurs dimensions corrélées peuvent produire un alpha élevé, surtout avec plusieurs items | Faire précéder la fiabilité par l'AFE, jamais l'inverse |
+| Ajouter des items similaires pour gonfler l'alpha | L'alpha augmente mécaniquement avec le nombre d'items, sans apport substantiel nécessaire | Considérer aussi l'oméga et la qualité substantielle des items ajoutés |
+| Confondre un coefficient de fiabilité élevé avec une preuve de validité | Une échelle cohérente peut ne pas mesurer le construit visé | Examiner séparément la validité convergente et discriminante |
+| Chercher l'AVE ou Fornell-Larcker dans l'onglet Fiabilité d'AnafacExp | Ce ne sont pas des résultats calculés par cet onglet, mais des prolongements présentés dans le manuel | Utiliser l'onglet pour alpha et oméga ; calculer l'AVE séparément si nécessaire |
+
+## Quiz
+
+::: {.callout-note}
+## Question 1 (numérique)
+
+Selon le repère usuel mentionné dans le chapitre, une AVE de quelle valeur correspond à une situation où le facteur représente en moyenne la moitié de la variance des indicateurs ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**.50.** Ce repère ne doit toutefois pas être transformé en test automatique de validité — il s'agit d'un élément parmi d'autres dans l'argumentation de validité convergente.
+:::
+
+::: {.callout-note}
+## Question 2 (vrai ou faux)
+
+Vrai ou faux : un alpha de Cronbach élevé démontre qu'un ensemble d'items est unidimensionnel.
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+**Faux.** Plusieurs groupes de variables fortement corrélées, même appartenant à des dimensions distinctes, peuvent produire un alpha élevé. C'est précisément pourquoi l'AFE doit précéder l'examen de la fiabilité dans la démarche.
+:::
+
+::: {.callout-note}
+## Question 3 (diagnostic de scénario)
+
+Un chercheur ajoute cinq items très similaires à une échelle qui en comptait dix, et observe que l'alpha augmente de .82 à .89. Doit-il conclure que son échelle s'est améliorée ?
+:::
+
+::: {.callout-note collapse="true"}
+## Réponse
+
+Pas nécessairement. L'alpha augmente mécaniquement avec le nombre d'items corrélés, même sans apport substantiel nouveau — c'est une conséquence directe de sa formule. Il faudrait vérifier si les nouveaux items ajoutent réellement de l'information (par exemple en examinant l'oméga, ou en se demandant si ces items sont de simples reformulations des précédents) avant de parler d'amélioration.
+:::
+
+## Exercices
+
+**Exercice 8.1.** Dans AnafacExp, chargez le **BFI — Big Five Inventory**, estimez une solution à cinq facteurs avec Principal Axis et oblimin, puis ouvrez **✅ Fiabilité**.
+
+Pour chaque facteur, examinez le nombre d'items, les items retenus, l'alpha et l'oméga. Les deux coefficients racontent-ils globalement la même histoire ? Repérez le facteur pour lequel leur interprétation vous semble la moins évidente et revenez aux loadings pour tenter de comprendre pourquoi.
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 8.1
+
+L'important n'est pas que les valeurs d'alpha et d'oméga soient identiques. Il faut déterminer si elles conduisent à une lecture générale semblable de la cohérence interne du groupe.
+
+Lorsqu'un facteur produit un résultat moins convaincant ou une différence plus grande entre les indices, il faut retourner à la structure factorielle. Des loadings inégaux, peu d'items ou des associations avec plusieurs facteurs peuvent contribuer à expliquer cette situation.
+:::
+
+**Exercice 8.2.** Modifiez le **Seuil loadings** dans le sidebar, par exemple de .30 à .40, puis retournez dans **✅ Fiabilité**.
+
+Certains groupes d'items changent-ils ? Les valeurs d'alpha ou d'oméga sont-elles modifiées ? Expliquez pourquoi ce résultat montre qu'un coefficient de fiabilité n'est pas une propriété fixe du facteur.
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 8.2
+
+Le seuil détermine quelles variables sont utilisées pour constituer le groupe factoriel dans AnafacExp. Lorsqu'un item entre ou sort du groupe, le nombre d'items et les relations inter-items changent, ce qui peut modifier alpha et oméga.
+
+Il serait donc incorrect de choisir le seuil uniquement pour maximiser ces coefficients. Le groupe retenu doit d'abord correspondre à une structure factorielle et substantielle défendable.
+:::
+
+**Exercice 8.3.** Un chercheur rapporte un alpha de .94 pour une échelle de 18 items et conclut : « mon échelle est unidimensionnelle et valide ».
+
+Identifiez les deux problèmes principaux dans cette conclusion.
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 8.3
+
+Premièrement, un alpha élevé ne démontre pas l'unidimensionnalité. Plusieurs dimensions corrélées peuvent produire une forte cohérence interne, surtout lorsque l'échelle comprend beaucoup d'items.
+
+Deuxièmement, la fiabilité ne démontre pas la validité. L'échelle peut produire des scores très cohérents sans mesurer exactement le construit que le chercheur souhaite interpréter.
+
+Il faut donc examiner séparément la structure factorielle et les arguments de validité.
+:::
+
+**Exercice 8.4.** Deux facteurs d'une solution oblique présentent chacun une cohérence interne satisfaisante, mais leur corrélation dans $\boldsymbol{\Phi}$ est très élevée.
+
+Pourquoi les bons coefficients de fiabilité ne suffisent-ils pas pour conclure que les deux facteurs constituent deux construits clairement distincts ?
+
+::: {.callout-caution collapse="true"}
+## Éléments de réponse — Exercice 8.4
+
+La fiabilité évalue la cohérence des items à l'intérieur de chacun des groupes. Elle ne détermine pas à quel point les groupes correspondent à des construits distincts.
+
+Une corrélation très élevée entre les facteurs peut signaler un problème de validité discriminante ou suggérer qu'une structure plus parcimonieuse mérite d'être examinée.
+
+Il faut donc revenir aux loadings, aux corrélations entre facteurs, au nombre de facteurs retenu et au sens substantiel des deux dimensions.
+:::

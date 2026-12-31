@@ -1,0 +1,241 @@
+# Glossaire {#sec-glossaire}
+
+Ce glossaire rassemble les principaux termes employés dans le manuel et dans **AnafacExp**. Les définitions sont volontairement courtes : elles servent de repères rapides et renvoient aux chapitres du manuel pour les explications détaillées.
+
+## A
+
+**Adéquation des données**  
+Ensemble des diagnostics permettant d'évaluer si la structure des corrélations se prête raisonnablement à une analyse factorielle. Dans AnafacExp, cette étape comprend notamment le KMO, les MSA, le test de Bartlett et l'examen de la matrice de corrélation.
+
+**AFC — Analyse factorielle confirmatoire**  
+Modèle factoriel dans lequel la structure attendue est spécifiée explicitement avant l'estimation. Contrairement à l'AFE, l'AFC sert principalement à évaluer une structure factorielle formulée comme hypothèse.
+
+**AFE — Analyse factorielle exploratoire**  
+Méthode visant à représenter la structure commune d'un ensemble de variables observées à l'aide d'un nombre plus petit de facteurs, sans imposer à l'avance une structure complète des loadings.
+
+**Alpha de Cronbach ($\alpha$)**  
+Indice de cohérence interne d'un ensemble d'items. Sa valeur dépend notamment des corrélations entre les items et de leur nombre. Un alpha élevé ne démontre ni l'unidimensionnalité ni la validité d'une échelle.
+
+**Analyse parallèle**  
+Méthode de détermination du nombre de facteurs qui compare les valeurs propres observées à celles obtenues à partir de données aléatoires comparables. Les facteurs sont retenus tant que les valeurs propres observées dépassent suffisamment celles attendues par hasard.
+
+**Association multiple / cross-loading**  
+Situation où une variable présente des loadings substantiels sur plus d'un facteur. Une telle association peut signaler une variable ambiguë, mais elle peut aussi refléter une structure réellement complexe.
+
+**AVE — Variance moyenne extraite**  
+Indicateur de validité convergente calculé comme la moyenne des carrés des loadings des variables associées à un facteur, au-delà du seuil retenu. Un repère de .50 est souvent cité — il correspond à une situation où le facteur représente en moyenne la moitié de la variance de ses indicateurs — mais ne doit pas être transformé en test automatique de validité.
+
+## B
+
+**Bartlett — test de sphéricité**  
+Test de l'hypothèse selon laquelle la matrice de corrélation de la population est une matrice identité. Un résultat significatif indique que les corrélations sont collectivement incompatibles avec l'absence complète de relations entre les variables.
+
+**Bootstrap**  
+Méthode de rééchantillonnage consistant à tirer de nombreux échantillons avec remise à partir des données observées afin d'étudier la variabilité d'une estimation. AnafacExp l'utilise notamment pour produire des intervalles d'incertitude autour des loadings.
+
+## C
+
+**CFI — Comparative Fit Index**  
+Indice d'ajustement comparatif disponible dans AnafacExp avec l'extraction ML. Des valeurs plus élevées indiquent généralement une amélioration plus importante par rapport à un modèle de référence très restrictif. Il doit être interprété avec les autres diagnostics plutôt qu'à partir d'un seuil isolé.
+
+**Communalité ($h_i^2$)**  
+Part de la variance d'une variable associée aux facteurs communs retenus. Une communalité faible indique que la variable est moins bien représentée par la solution factorielle actuelle.
+
+**Composante principale**  
+Combinaison linéaire des variables observées construite en analyse en composantes principales afin de résumer leur variance totale. Une composante principale n'est pas un facteur commun au sens du modèle de l'AFE.
+
+**Corrélation entre facteurs**  
+Relation entre deux facteurs dans une solution oblique. Ces corrélations sont regroupées dans la matrice $\boldsymbol{\Phi}$.
+
+## D
+
+**Déterminant de la matrice de corrélation**  
+Quantité permettant notamment de repérer une matrice presque singulière ou une redondance très importante entre certaines variables. Il constitue un diagnostic complémentaire, non une règle de décision autonome.
+
+**Diagramme d'éboulis / scree plot**  
+Graphique des valeurs propres ordonnées. On recherche généralement une rupture de pente suggérant que les dimensions suivantes apportent relativement peu d'information supplémentaire.
+
+## E
+
+**EGA — Exploratory Graph Analysis**  
+Approche de détermination de la dimensionalité fondée sur des modèles de réseau et la détection de communautés. Dans AnafacExp, elle constitue une source d'information complémentaire aux méthodes factorielles plus classiques.
+
+**Equamax**  
+Rotation orthogonale constituant un compromis entre les objectifs de varimax et de quartimax : elle cherche à simplifier à la fois l'organisation des variables et celle des facteurs. Moins fréquemment utilisée que varimax.
+
+**Extraction**  
+Étape au cours de laquelle les paramètres de la solution factorielle sont estimés. AnafacExp propose notamment Principal Axis, Maximum Likelihood, ULS et WLS.
+
+## F
+
+**Fornell-Larcker — critère de**  
+Critère de validité discriminante comparant la racine carrée de l'AVE d'un facteur à ses corrélations avec les autres facteurs ($\sqrt{\text{AVE}_j} > |r_{jk}|$). Il aide à repérer des dimensions qui se distinguent mal, mais s'inscrit dans une réflexion plus large sur la validité — il ne remplace pas une AFC sur de nouvelles données.
+
+**Facteur commun**  
+Dimension latente utilisée pour représenter les relations partagées entre plusieurs variables observées.
+
+**Facteur latent**  
+Variable non directement observée dont l'existence est inférée à partir des relations entre les variables mesurées. Dans une AFE, son interprétation repose sur le profil des loadings et sur le contenu substantiel des variables.
+
+**Fiabilité**  
+Degré de cohérence ou de précision d'un ensemble de mesures. Dans AnafacExp, l'alpha et l'oméga sont examinés après l'interprétation de la structure factorielle; ils ne remplacent pas l'étude de la dimensionalité.
+
+## G
+
+**GeominQ**  
+Version oblique d'une famille de rotations géométriques, permettant aux facteurs de corréler. Elle favorise une structure où les produits de petits loadings demeurent faibles, ce qui peut être utile lorsque la structure n'est pas parfaitement simple.
+
+**GeominT**  
+Version orthogonale d'une famille de rotations géométriques. Elle cherche une structure où les produits de petits loadings demeurent faibles, ce qui favorise une configuration simple. Dans AnafacExp, elle permet surtout de comparer une solution géométrique orthogonale aux rotations plus classiques comme varimax.
+
+## H
+
+**Heywood — cas de Heywood**  
+Solution problématique dans laquelle une communalité estimée dépasse 1 ou une unicité devient négative. Un cas ultra-Heywood constitue une forme particulièrement marquée de ce problème et invite à examiner soigneusement la solution.
+
+## I
+
+**Indétermination rotationnelle**  
+Propriété du modèle factoriel selon laquelle plusieurs orientations des axes factoriels peuvent reproduire exactement la même structure de corrélations reproduites. C'est cette indétermination qui rend la rotation nécessaire pour obtenir une solution interprétable — la rotation ne modifie pas l'ajustement global du modèle.
+
+**Indice d'ajustement**  
+Statistique résumant sous un angle particulier la qualité avec laquelle un modèle reproduit les relations observées. Dans AnafacExp, plusieurs indices sont disponibles lorsque l'extraction Maximum Likelihood est utilisée.
+
+**Indice de modification**  
+Dans une AFC, estimation de l'amélioration statistique (généralement du $\chi^2$) qu'apporterait l'ajout d'un paramètre libre actuellement fixé dans le modèle. Une amélioration statistique attendue ne suffit pas à elle seule à justifier une modification : celle-ci doit reposer sur un sens théorique et être idéalement confirmée sur de nouvelles données.
+
+**Intervalle bootstrap**  
+Intervalle construit à partir de la distribution empirique obtenue par rééchantillonnage. Il peut être asymétrique autour de l'estimation observée.
+
+## K
+
+**KMO — Kaiser–Meyer–Olkin**  
+Indice comparant l'importance des corrélations observées à celle des corrélations partielles. Il renseigne sur la présence d'une structure commune susceptible d'être représentée par des facteurs.
+
+**KMO individuel / MSA**  
+Version du diagnostic d'adéquation calculée pour une variable particulière. Elle aide à repérer les variables moins bien intégrées à la structure commune.
+
+## L
+
+**Loading factoriel ($\lambda$)**  
+Coefficient décrivant l'association entre une variable observée et un facteur. Son amplitude indique la force de l'association et son signe en indique la direction relative.
+
+## M
+
+**MAP — Minimum Average Partial**  
+Méthode proposée par Velicer pour aider à déterminer le nombre de dimensions en examinant les corrélations partielles résiduelles après extraction successive de composantes.
+
+**Matrice de corrélation ($\mathbf{R}$)**  
+Matrice contenant les corrélations entre toutes les paires de variables. Elle constitue l'une des principales entrées de l'analyse factorielle lorsque les variables sont standardisées.
+
+**Matrice de pattern ($\mathbf{P}$)**  
+Dans une rotation oblique, matrice des coefficients décrivant la contribution propre des facteurs aux variables en tenant compte des corrélations entre facteurs.
+
+**Matrice de structure ($\mathbf{S}$)**  
+Dans une rotation oblique, matrice des corrélations simples entre variables et facteurs. Elle est reliée à la matrice de pattern par $\mathbf{S}=\mathbf{P}\boldsymbol{\Phi}$.
+
+**Maximum Likelihood — ML**  
+Méthode d'extraction fondée sur le maximum de vraisemblance. Elle permet notamment certains tests et indices d'ajustement supplémentaires lorsque ses hypothèses sont raisonnablement appropriées.
+
+**MINRES**  
+Méthode d'extraction visant à minimiser les résidus hors diagonale entre la matrice de corrélation observée et celle reproduite par le modèle factoriel.
+
+**Modèle factoriel commun**  
+Représentation mathématique selon laquelle chaque variable observée résulte d'une combinaison de facteurs communs latents et d'une composante qui lui est propre ($X_i = \lambda_{i1}F_1 + \cdots + \lambda_{im}F_m + \varepsilon_i$). Il sépare ainsi, pour chaque variable, la variance commune de la variance unique.
+
+## O
+
+**Oblimin**  
+Famille de rotations obliques permettant aux facteurs de corréler. Elle est utile lorsque l'indépendance stricte des dimensions n'est pas substantiellement plausible.
+
+**Oméga de McDonald ($\omega$)**  
+Indice de fiabilité fondé sur un modèle factoriel et permettant aux items de contribuer différemment à la dimension commune. Il complète utilement l'alpha de Cronbach.
+
+## P
+
+**Principal Axis — PA / PAF**  
+Méthode classique d'extraction des facteurs communs qui travaille sur la variance commune estimée plutôt que sur la variance totale des variables.
+
+**Promax**  
+Rotation oblique généralement obtenue à partir d'une solution orthogonale préliminaire, puis transformée afin de permettre des corrélations entre facteurs.
+
+## Q
+
+**Quartimax**  
+Rotation orthogonale qui cherche à simplifier le profil de chaque variable plutôt que celui de chaque facteur, en tendant à l'associer fortement à un nombre réduit de facteurs. Peut favoriser l'apparition d'un facteur général.
+
+**Quartimin**  
+Rotation oblique appartenant à la même famille que quartimax, mais permettant aux facteurs de corréler. Elle favorise une structure où une variable présente peu d'associations importantes avec plusieurs facteurs simultanément.
+
+## R
+
+**Résidu de corrélation**  
+Différence entre une corrélation observée et la corrélation reproduite par la solution factorielle. Les résidus permettent de repérer les relations que le modèle représente moins bien.
+
+**RMSEA — Root Mean Square Error of Approximation**  
+Indice d'erreur d'approximation disponible avec ML. Une valeur plus faible correspond généralement à une meilleure approximation, mais son interprétation doit tenir compte de l'ensemble des diagnostics et de son intervalle de confiance.
+
+**Rotation**  
+Transformation de l'orientation des axes factoriels visant à faciliter l'interprétation de la solution sans chercher de nouveaux facteurs.
+
+**Rotation oblique**  
+Rotation permettant aux facteurs de corréler. Oblimin et promax en sont des exemples.
+
+**Rotation orthogonale**  
+Rotation maintenant les facteurs non corrélés. Varimax en est l'exemple le plus courant.
+
+## S
+
+**Score factoriel**  
+Estimation de la position d'une observation sur un facteur, calculée à partir des variables observées et de la solution factorielle. Les scores ne sont pas les facteurs eux-mêmes, qui demeurent latents et ne sont jamais observés directement.
+
+**Seuil de loading**  
+Valeur utilisée pour faciliter la lecture d'une matrice de loadings ou définir certains regroupements dans l'application. Modifier le seuil d'affichage ne modifie pas les loadings estimés.
+
+**SRMR — Standardized Root Mean Square Residual**  
+Résumé de l'ampleur des résidus standardisés entre les relations observées et reproduites. Des valeurs plus faibles indiquent généralement de plus petits écarts moyens.
+
+**Structure simple**  
+Configuration de loadings dans laquelle chaque variable présente une association forte avec un nombre restreint de facteurs et chaque facteur est défini par un ensemble relativement distinct de variables. C'est un idéal d'interprétation que la rotation cherche à faire ressortir, non une condition parfaitement satisfaite en pratique.
+
+## T
+
+**Tau-équivalence**  
+Hypothèse selon laquelle des items mesurent le même facteur avec des contributions vraies équivalentes, à une constante près. L'interprétation classique de l'alpha de Cronbach comme coefficient de fiabilité repose notamment sur cette hypothèse, rarement satisfaite parfaitement par des données réelles.
+
+**TLI — Tucker–Lewis Index**  
+Indice comparatif d'ajustement qui tient compte de la complexité du modèle. Comme le CFI, il doit être lu conjointement avec les autres diagnostics.
+
+## U
+
+**ULS — Unweighted Least Squares**  
+Méthode d'extraction fondée sur la minimisation non pondérée des écarts entre les corrélations observées et celles reproduites.
+
+**Unicité ($u_i^2$ ou $\psi_i$)**  
+Part de la variance d'une variable qui n'est pas attribuée aux facteurs communs. Pour une variable standardisée, elle est reliée à la communalité par $u_i^2 = 1-h_i^2$.
+
+## V
+
+**Valeur propre**  
+Quantité associée à une dimension extraite et utilisée notamment dans le scree plot, le critère de Kaiser et l'analyse parallèle.
+
+**Validité**  
+Degré auquel un instrument mesure effectivement le construit qu'il prétend mesurer. La validité est distincte de la fiabilité : une échelle peut produire des scores cohérents (fiables) sans pour autant mesurer le construit visé.
+
+**Validité convergente**  
+Degré auquel les indicateurs d'un même facteur partagent effectivement une variance commune suffisante avec ce facteur. L'AVE en constitue un indice usuel.
+
+**Validité discriminante**  
+Degré auquel des dimensions censées être distinctes se différencient effectivement l'une de l'autre. Le critère de Fornell-Larcker et l'examen des corrélations entre facteurs ($\boldsymbol{\Phi}$) y contribuent.
+
+**Varimax**  
+Rotation orthogonale visant à accentuer le contraste des loadings afin de faciliter l'interprétation, tout en maintenant les facteurs non corrélés.
+
+**Variance commune**  
+Part de la variance des variables associée à la structure partagée représentée par les facteurs communs.
+
+**Variance unique**  
+Part de la variance propre à une variable et non représentée par les facteurs communs. Elle peut inclure de la variance spécifique et de l'erreur de mesure.
+
+**WLS — Weighted Least Squares**  
+Famille de méthodes des moindres carrés dans lesquelles les écarts sont pondérés. Leur intérêt dépend notamment du type de données et de la matrice analysée.
